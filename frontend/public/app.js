@@ -34,7 +34,8 @@ let sala = sessionStorage.getItem("domino-sala") || "",
   selecionada = null,
   ocupado = false;
 buscarElementoPorId("nome").value = nome;
-buscarElementoPorId("codigo").value = new URLSearchParams(location.search).get("sala") || sala;
+buscarElementoPorId("codigo").value =
+  new URLSearchParams(location.search).get("sala") || sala;
 function aviso(mensagem) {
   buscarElementoPorId("aviso").textContent = mensagem;
 }
@@ -121,10 +122,17 @@ const pontosPorFace = [
   [1, 3, 5, 7, 9],
   [1, 3, 4, 6, 7, 9],
 ];
-function criarElementoPeca({ a: ladoEsquerdoPeca, b: ladoDireitoPeca }, classe = "", interativa = false) {
+function criarElementoPeca(
+  { a: ladoEsquerdoPeca, b: ladoDireitoPeca },
+  classe = "",
+  interativa = false,
+) {
   const elemento = document.createElement(interativa ? "button" : "div");
   elemento.className = "peca " + classe;
-  elemento.setAttribute("aria-label", `${ladoEsquerdoPeca} e ${ladoDireitoPeca}`);
+  elemento.setAttribute(
+    "aria-label",
+    `${ladoEsquerdoPeca} e ${ladoDireitoPeca}`,
+  );
   if (!interativa) elemento.setAttribute("role", "img");
   for (const valorMetade of [ladoEsquerdoPeca, ladoDireitoPeca]) {
     const face = document.createElement("span");
@@ -198,9 +206,13 @@ function desenhar() {
   buscarElementoPorId("pb").textContent = estado.pontos[1];
   buscarElementoPorId("rodada").textContent = estado.rodada;
   buscarElementoPorId("jogadores").replaceChildren();
-  for (const jogador of [...estado.jogadores].sort((primeiroJogador, segundoJogador) => primeiroJogador.assento - segundoJogador.assento)) {
+  for (const jogador of [...estado.jogadores].sort(
+    (primeiroJogador, segundoJogador) =>
+      primeiroJogador.assento - segundoJogador.assento,
+  )) {
     const elemento = document.createElement("div");
-    elemento.className = "jogador " + (jogador.assento === estado.vez ? "ativo" : "");
+    elemento.className =
+      "jogador " + (jogador.assento === estado.vez ? "ativo" : "");
     elemento.textContent = `${jogador.nome} ${jogador.assento >= 0 ? "(assento " + jogador.assento + ", dupla " + (jogador.assento % 2 ? "B" : "A") + ")" : ""} • ${jogador.quantidade} peças ${jogador.pronto ? "✓" : ""} ${jogador.conectado ? "●" : "○"}`;
     buscarElementoPorId("jogadores").append(elemento);
   }
@@ -210,8 +222,12 @@ function desenhar() {
     : "Mesa vazia";
   const jogadorLocal =
     estado.meuAssento >= 0
-      ? estado.jogadores.find((jogador) => jogador.assento === estado.meuAssento)
-      : estado.jogadores.find((jogador) => jogador.mao && jogador.nome === nome);
+      ? estado.jogadores.find(
+          (jogador) => jogador.assento === estado.meuAssento,
+        )
+      : estado.jogadores.find(
+          (jogador) => jogador.mao && jogador.nome === nome,
+        );
   buscarElementoPorId("nome-jogador").textContent = jogadorLocal?.nome || nome;
   const mao = buscarElementoPorId("mao");
   const pecasExistentes = new Map(
@@ -221,21 +237,29 @@ function desenhar() {
   const elementosDaMao = [];
   for (const peca of jogadorLocal?.mao || []) {
     const chave = `${peca.a}-${peca.b}`;
-    const podeJogarPeca = possibilidades.some((jogadaPossivel) => jogadaPossivel.a === peca.a && jogadaPossivel.b === peca.b);
-    const elemento = pecasExistentes.get(chave) || criarElementoPeca(peca, "", true);
+    const podeJogarPeca = possibilidades.some(
+      (jogadaPossivel) =>
+        jogadaPossivel.a === peca.a && jogadaPossivel.b === peca.b,
+    );
+    const elemento =
+      pecasExistentes.get(chave) || criarElementoPeca(peca, "", true);
     elemento.dataset.peca = chave;
-    elemento.className = "peca vertical " +
-        (podeJogarPeca ? "" : "impossivel ") +
-        (selecionada?.a === peca.a && selecionada?.b === peca.b ? "selecionada" : "");
+    elemento.className =
+      "peca vertical " +
+      (podeJogarPeca ? "" : "impossivel ") +
+      (selecionada?.a === peca.a && selecionada?.b === peca.b
+        ? "selecionada"
+        : "");
     elemento.onclick = () => {
       selecionada = peca;
       desenhar();
     };
     elementosDaMao.push(elemento);
   }
-  // Preserva os botões durante consultas de estado para não interromper cliques.
-  if (mao.children.length !== elementosDaMao.length ||
-      elementosDaMao.some((elemento, indice) => mao.children[indice] !== elemento)) {
+  if (
+    mao.children.length !== elementosDaMao.length ||
+    elementosDaMao.some((elemento, indice) => mao.children[indice] !== elemento)
+  ) {
     mao.replaceChildren(...elementosDaMao);
   }
   buscarElementoPorId("vez").textContent =
@@ -251,11 +275,17 @@ function desenhar() {
   buscarElementoPorId("pronto").hidden = estado.fase !== "AGUARDANDO";
   for (const lado of ["esquerda", "direita"]) {
     const botaoLado = buscarElementoPorId(lado);
-    botaoLado.hidden = estado.fase === "AGUARDANDO" || estado.fase === "FINALIZADA";
+    botaoLado.hidden =
+      estado.fase === "AGUARDANDO" || estado.fase === "FINALIZADA";
     const jogadaDaPecaSelecionada = possibilidades.find(
-      (jogadaPossivel) => selecionada && jogadaPossivel.a === selecionada.a && jogadaPossivel.b === selecionada.b,
+      (jogadaPossivel) =>
+        selecionada &&
+        jogadaPossivel.a === selecionada.a &&
+        jogadaPossivel.b === selecionada.b,
     );
-    botaoLado.disabled = !jogadaDaPecaSelecionada || !jogadaDaPecaSelecionada.lados.includes(lado.toUpperCase());
+    botaoLado.disabled =
+      !jogadaDaPecaSelecionada ||
+      !jogadaDaPecaSelecionada.lados.includes(lado.toUpperCase());
   }
   buscarElementoPorId("eventos").replaceChildren(
     ...estado.eventos
