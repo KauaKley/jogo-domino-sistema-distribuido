@@ -11,9 +11,53 @@ Projeto acadêmico de Sistemas Distribuídos. O jogo reúne quatro jogadores em 
 
 ## Requisitos
 
+Para hospedagem no Render, veja a seção Docker e Render abaixo.
+
 - Java 17 ou superior
 - Maven 3.9 ou superior
 - Node.js 20 ou superior e npm
+
+## Docker e Render
+
+O Dockerfile compila e testa o backend com Java 17, instala as dependências
+Node.js e executa o principal, o reserva e o gateway no mesmo contêiner.
+Os servidores Java usam as portas internas 50051 e 50052. O gateway atende
+na porta definida por `PORT`, com padrão 3000.
+
+Para testar em uma máquina com Docker em execução:
+
+```sh
+docker build -t domino .
+docker run --rm --name domino -p 3000:3000 --memory=512m domino
+```
+
+Abra `http://localhost:3000`. Após criar uma sala e realizar jogadas, é possível
+testar a falha do principal localmente com:
+
+```sh
+docker exec domino sh -c 'kill $(pgrep -f "br.edu.domino.Servidor principal")'
+docker logs -f domino
+```
+
+O script mantém o Node.js e o reserva em execução após a queda do principal.
+Para reiniciar os três processos, reinicie o contêiner. As salas ficam em memória
+e são perdidas quando os dois processos Java encerram.
+
+No Render, crie um Web Service a partir deste repositório e configure:
+
+- Language como Docker.
+- Branch como main.
+- Root Directory vazio.
+- Dockerfile Path como `./Dockerfile`.
+- Compute como Free.
+
+O Render fornece o endereço HTTPS para abrir o jogo e copiar os convites.
+O plano gratuito pode suspender o contêiner por inatividade. Ao voltar, será
+necessário criar novas salas. O limite de 512 MB precisa ser validado com
+uma partida de quatro jogadores. Cada JVM tem heap limitado a 96 MB e o
+Node.js a 64 MB, mas os processos também consomem memória fora desses heaps.
+O teste por `docker exec` requer acesso ao Docker e pode ser realizado localmente
+ou em um Codespace com Docker disponível.
 
 ## Como rodar
 
