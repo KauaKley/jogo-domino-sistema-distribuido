@@ -61,6 +61,7 @@ async function agir(acao, extra = {}) {
   try {
     const dadosResposta = await api(acao, extra);
     aviso(acao === "JOGAR" ? "" : dadosResposta.mensagem);
+    return true;
   } catch (erro) {
     aviso(erro.message);
   } finally {
@@ -212,22 +213,30 @@ function desenhar() {
       ? estado.jogadores.find((jogador) => jogador.assento === estado.meuAssento)
       : estado.jogadores.find((jogador) => jogador.mao && jogador.nome === nome);
   buscarElementoPorId("nome-jogador").textContent = jogadorLocal?.nome || nome;
-  buscarElementoPorId("mao").replaceChildren();
+  const mao = buscarElementoPorId("mao");
+  const pecasExistentes = new Map(
+    Array.from(mao.children, (elemento) => [elemento.dataset.peca, elemento]),
+  );
   const possibilidades = estado.possibilidades || [];
+  const elementosDaMao = [];
   for (const peca of jogadorLocal?.mao || []) {
+    const chave = `${peca.a}-${peca.b}`;
     const podeJogarPeca = possibilidades.some((jogadaPossivel) => jogadaPossivel.a === peca.a && jogadaPossivel.b === peca.b);
-    const elemento = criarElementoPeca(
-      peca,
-      "vertical " +
+    const elemento = pecasExistentes.get(chave) || criarElementoPeca(peca, "", true);
+    elemento.dataset.peca = chave;
+    elemento.className = "peca vertical " +
         (podeJogarPeca ? "" : "impossivel ") +
-        (selecionada?.a === peca.a && selecionada?.b === peca.b ? "selecionada" : ""),
-      true,
-    );
+        (selecionada?.a === peca.a && selecionada?.b === peca.b ? "selecionada" : "");
     elemento.onclick = () => {
       selecionada = peca;
       desenhar();
     };
-    buscarElementoPorId("mao").append(elemento);
+    elementosDaMao.push(elemento);
+  }
+  // Preserva os botões durante consultas de estado para não interromper cliques.
+  if (mao.children.length !== elementosDaMao.length ||
+      elementosDaMao.some((elemento, indice) => mao.children[indice] !== elemento)) {
+    mao.replaceChildren(...elementosDaMao);
   }
   buscarElementoPorId("vez").textContent =
     estado.fase === "FINALIZADA"
@@ -261,15 +270,18 @@ function desenhar() {
 }
 for (const lado of ["esquerda", "direita"])
   buscarElementoPorId(lado).onclick = async () => {
-    if (!selecionada) return;
+    if (!selecionada || ocupado) return;
     const pecaSelecionada = selecionada;
-    selecionada = null;
-    await agir("JOGAR", {
+    const sucesso = await agir("JOGAR", {
       a: pecaSelecionada.a,
       b: pecaSelecionada.b,
       lado: lado.toUpperCase(),
       operacao: novoId(),
     });
+    if (sucesso && selecionada === pecaSelecionada) {
+      selecionada = null;
+      desenhar();
+    }
   };
 if (sala && nome) agir("ENTRAR");
 setInterval(async () => {
