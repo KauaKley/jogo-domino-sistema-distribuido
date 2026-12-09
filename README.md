@@ -1,6 +1,6 @@
-# Dominó em Duplas
+# Mesa de Dominó
 
-Projeto acadêmico de Sistemas Distribuídos. O jogo reúne quatro jogadores em duas duplas. Cada jogador entra pelo navegador com seu nome e o código da sala.
+Projeto acadêmico de Sistemas Distribuídos. Jogue pelo navegador em uma sala com outras pessoas ou preencha os lugares restantes com máquinas no modo solo.
 
 ## Como funciona
 
@@ -8,6 +8,14 @@ Projeto acadêmico de Sistemas Distribuídos. O jogo reúne quatro jogadores em 
 - Um gateway Node.js recebe as ações do navegador por HTTP e as encaminha ao backend Java via gRPC.
 - O servidor Java valida as jogadas, controla os turnos e calcula o placar.
 - O servidor principal replica o estado da partida para um servidor reserva, que pode assumir se o principal cair.
+
+## Arquitetura do backend Java
+
+- [Domínio](backend/src/main/java/br/edu/domino/dominio) reúne as peças, os jogadores, a mesa e as regras de distribuição, turnos e pontuação.
+- [Aplicação](backend/src/main/java/br/edu/domino/aplicacao) recebe comandos, coordena salas e partidas e prepara a visão que cada jogador pode consultar.
+- [Infraestrutura](backend/src/main/java/br/edu/domino/infraestrutura) adapta os pedidos gRPC, serializa as respostas e replica o estado para o servidor reserva.
+
+A infraestrutura chama a aplicação, que usa o domínio. As duas camadas internas usam tipos Java e independem de gRPC e Gson.
 
 ## Requisitos
 
@@ -35,7 +43,7 @@ Abra `http://localhost:3000`. Após criar uma sala e realizar jogadas, é possí
 testar a falha do principal localmente com:
 
 ```sh
-docker exec domino sh -c 'kill $(pgrep -f "br.edu.domino.Servidor principal")'
+docker exec domino sh -c 'kill $(pgrep -f "br.edu.domino.infraestrutura.Servidor principal")'
 docker logs -f domino
 ```
 
@@ -90,13 +98,15 @@ Abra o link disponibilizado no terminal da sua escolha no navegador.
 
 ## Como jogar
 
-1. Digite seu nome e crie uma sala.
-2. Compartilhe o código ou o link com os outros três jogadores.
-3. Quando todos entrarem, cada jogador deve clicar em **Estou pronto**.
-4. Quem tiver a bucha `[1|1]` começa a primeira rodada. Vence a dupla que chegar a três pontos.
+1. Na tela inicial, selecione **Duplas**, **Solo**, **Duelo** ou **Trio**. No solo, escolha duplas, duelo ou trio. Use **Ver regras** para consultar o resumo do modo escolhido.
+2. No duelo e no trio, marque **Jogar com cava** para que cada pessoa receba sete peças e possa comprar uma única peça no próprio turno quando estiver sem encaixe. Se a peça comprada não encaixar, a vez passa automaticamente. Sem cava, o duelo usa 14 peças por pessoa e o trio usa nove por pessoa, com uma peça fora da rodada.
+3. Digite seu nome e comece uma partida solo ou crie uma sala para compartilhar por código ou link. Nas salas multiplayer, cada pessoa deve clicar em **Estou pronto**.
+4. Selecione uma peça e a ponta em que deseja jogá-la. Todos os formatos seguem a mesma pontuação. Batida comum vale um ponto, buchada e lasquinê valem dois, e preso e jogo fechado valem três. Quem chega a três pontos vence na hora. A partida segue pelo número de rodadas necessário até que alguém alcance essa pontuação.
+5. Você tem dois minutos por turno. Depois do prazo, o jogo escolhe uma peça válida ao acaso. As máquinas esperam cinco segundos.
+6. Ao terminar, use **Jogar de novo**. No solo a revanche começa na hora. Online, ela começa na mesma sala quando todos confirmam.
 
 ## Como testar o jogo
 
-1. Para testar sozinho, abra quatro abas no mesmo navegador e entre com um nome diferente em cada uma. 
+1. Para testar em uma aba, use o modo solo. Para simular uma sala multiplayer, abra uma aba por pessoa e entre com nomes diferentes.
 2. Para jogar com outros dispositivos no mesmo Wi-Fi, use o endereço de rede exibido no terminal do Node.js. 
 3. No GitHub Codespaces, encaminhe a porta `3000`, configure a visibilidade como **Public** e use o endereço HTTPS gerado para compartilhar a sala.

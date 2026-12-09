@@ -1,14 +1,22 @@
-package br.edu.domino;
+package br.edu.domino.infraestrutura;
+
+import br.edu.domino.aplicacao.Comando;
+import br.edu.domino.aplicacao.Estado;
+import br.edu.domino.aplicacao.Motor;
+import br.edu.domino.dominio.AcaoInvalida;
+import br.edu.domino.dominio.Lado;
+import br.edu.domino.dominio.Modo;
+import br.edu.domino.dominio.Peca;
+import com.google.gson.Gson;
 
 import br.edu.domino.rpc.*;
-import com.google.gson.Gson;
 import io.grpc.*;
 import io.grpc.stub.StreamObserver;
 import java.util.concurrent.*;
 import java.util.concurrent.locks.ReentrantLock;
 
 public class Servidor {
-    static final Gson JSON = new Gson();
+    private static final Gson JSON = new Gson();
     static final ReentrantLock LOCK = new ReentrantLock();
     static final Motor MOTOR = new Motor();
     static volatile boolean ativo;
@@ -35,7 +43,8 @@ public class Servidor {
             LOCK.lock();
             try {
                 if (ativo) {
-                    if (MOTOR.verificarAusencias())
+                    boolean mudou = MOTOR.verificarAusencias();
+                    if (MOTOR.processarTurnosAutomaticos() || mudou)
                         replicar();
                     try {
                         par.withDeadlineAfter(1200, TimeUnit.MILLISECONDS)
@@ -64,10 +73,10 @@ public class Servidor {
     }
 
     private static void replicar() {
-        MOTOR.estado.versao = ++versao;
+        String instantaneo = JSON.toJson(MOTOR.estadoParaReplicacao(++versao));
         try {
             Confirmacao confirmacaoReplica = par.withDeadlineAfter(1800, TimeUnit.MILLISECONDS).replicar(Instantaneo.newBuilder()
-                    .setJson(JSON.toJson(MOTOR.estado)).setVersao(versao).setEpoca(epoca).build());
+                    .setJson(instantaneo).setVersao(versao).setEpoca(epoca).build());
             registrarParDisponivel();
             if (!confirmacaoReplica.getOk())
                 System.err.println("Réplica rejeitada: " + confirmacaoReplica.getMensagem());
@@ -91,6 +100,41 @@ public class Servidor {
         }
     }
 
+    static Comando comando(Pedido pedido) {
+        String sala = pedido.getSala();
+        String jogador = pedido.getJogador();
+        String operacao = pedido.getOperacao();
+        return switch (pedido.getAcao()) {
+            case "CRIAR" -> new Comando.Criar(jogador, pedido.getNome(), modo(pedido.getModo()),
+                    pedido.getComCava(), pedido.getSolo());
+            case "ENTRAR" -> new Comando.Entrar(sala, jogador, pedido.getNome());
+            case "ESTADO" -> new Comando.Simples(sala, jogador, Comando.Acao.ESTADO);
+            case "SAIR" -> new Comando.Simples(sala, jogador, Comando.Acao.SAIR);
+            case "PRONTO" -> new Comando.Simples(sala, jogador, Comando.Acao.PRONTO);
+            case "REVANCHE" -> new Comando.Revanche(sala, jogador, operacao);
+            case "COMPRAR" -> new Comando.Comprar(sala, jogador, operacao);
+            case "JOGAR" -> new Comando.Jogar(sala, jogador, operacao, new Peca(pedido.getA(), pedido.getB()),
+                    lado(pedido.getLado()));
+            default -> throw new AcaoInvalida("Ação desconhecida");
+        };
+    }
+
+    private static Modo modo(String valor) {
+        try {
+            return valor.isBlank() ? Modo.DUPLAS : Modo.valueOf(valor);
+        } catch (IllegalArgumentException erro) {
+            throw new AcaoInvalida("Modo inválido");
+        }
+    }
+
+    private static Lado lado(String valor) {
+        return switch (valor) {
+            case "ESQUERDA" -> Lado.ESQUERDA;
+            case "DIREITA" -> Lado.DIREITA;
+            default -> null;
+        };
+    }
+
     static class Servico extends JogoGrpc.JogoImplBase {
         @Override
         public void executar(Pedido pedido, StreamObserver<Resposta> obs) {
@@ -101,12 +145,16 @@ public class Servidor {
                     obs.onCompleted();
                     return;
                 }
-                Motor.Resultado resultadoAcao = MOTOR.executar(pedido.getAcao(), pedido.getSala(), pedido.getJogador(), pedido.getNome(), pedido.getA(),
-                        pedido.getB(), pedido.getLado(), pedido.getOperacao());
+                Motor.Resultado resultadoAcao;
+                try {
+                    resultadoAcao = MOTOR.executar(comando(pedido));
+                } catch (AcaoInvalida erro) {
+                    resultadoAcao = Motor.Resultado.falha(erro.getMessage());
+                }
 
                 if (resultadoAcao.ok())
                     Servidor.replicar();
-                obs.onNext(Resposta.newBuilder().setSucesso(resultadoAcao.ok()).setMensagem(resultadoAcao.mensagem()).setDadosJson(resultadoAcao.json())
+                obs.onNext(Resposta.newBuilder().setSucesso(resultadoAcao.ok()).setMensagem(resultadoAcao.mensagem()).setDadosJson(resultadoAcao.ok() ? JSON.toJson(resultadoAcao.estado()) : "{}")
                         .setVersao(versao).build());
                 obs.onCompleted();
             } catch (Exception erro) {
@@ -122,8 +170,7 @@ public class Servidor {
             try {
                 boolean ok = !ativo && instantaneoRecebido.getVersao() >= versao;
                 if (ok) {
-                    Modelo.Estado novo = JSON.fromJson(instantaneoRecebido.getJson(), Modelo.Estado.class);
-                    MOTOR.estado = novo;
+                    MOTOR.restaurarEstado(JSON.fromJson(instantaneoRecebido.getJson(), Estado.class));
                     versao = instantaneoRecebido.getVersao();
                     epoca = instantaneoRecebido.getEpoca();
                     ultimoPulso = System.currentTimeMillis();

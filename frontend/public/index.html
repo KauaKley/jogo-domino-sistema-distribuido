@@ -2,69 +2,146 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Dominó em Duplas</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101915" />
+    <title>Mesa de Dominó</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <main>
-      <header>
-        <h1>🁣 Dominó em Duplas</h1>
-        <p>4 jogadores • 2 duplas • até 3 pontos</p>
+      <header class="marca">
+        <div id="marca-icone" class="marca-icone" aria-hidden="true"></div>
+        <h1>Mesa de Dominó</h1>
       </header>
-      <section id="acesso" class="painel">
-        <h2>Entrar no jogo</h2>
-        <label
-          >Seu nome<input id="nome" maxlength="32" placeholder="Ex.: Ana"
-        /></label>
-        <div class="acoes">
-          <button id="criar">Criar sala</button
-          ><input
-            id="codigo"
-            maxlength="6"
-            placeholder="Código da sala"
-          /><button id="entrar">Entrar</button>
+      <section id="acesso" class="inicio">
+        <div class="painel configuracao">
+          <h2>Escolha como jogar</h2>
+          <fieldset class="modos">
+            <legend class="so-leitor">Modo de jogo</legend>
+            <label class="modo">
+              <input type="radio" name="modo" value="DUPLAS" checked />
+              <span><strong>Duplas</strong><small>4 pessoas · 2 contra 2</small></span>
+            </label>
+            <label class="modo">
+              <input type="radio" name="modo" value="SOLO" />
+              <span><strong>Solo</strong><small>Jogue com máquinas</small></span>
+            </label>
+            <label class="modo">
+              <input type="radio" name="modo" value="DUELO" />
+              <span><strong>Duelo</strong><small>2 pessoas · 1 contra 1</small></span>
+            </label>
+            <label class="modo">
+              <input type="radio" name="modo" value="TRIO" />
+              <span><strong>Trio</strong><small>3 pessoas · todos contra todos</small></span>
+            </label>
+          </fieldset>
+          <fieldset id="formatos-solo" class="modos formatos-solo" hidden>
+            <legend>Formato do solo</legend>
+            <label class="modo">
+              <input type="radio" name="formato-solo" value="DUPLAS" checked />
+              <span><strong>Duplas</strong><small>Uma máquina na sua dupla e duas na rival</small></span>
+            </label>
+            <label class="modo">
+              <input type="radio" name="formato-solo" value="DUELO" />
+              <span><strong>Duelo</strong><small>Você contra uma máquina</small></span>
+            </label>
+            <label class="modo">
+              <input type="radio" name="formato-solo" value="TRIO" />
+              <span><strong>Trio</strong><small>Você e duas máquinas, todos contra todos</small></span>
+            </label>
+          </fieldset>
+          <label id="opcao-cava" class="opcao-cava" hidden>
+            <input id="com-cava" type="checkbox" /> Jogar com cava
+          </label>
+          <form id="form-criar">
+            <label class="campo" for="nome">Seu nome</label>
+            <input id="nome" maxlength="32" autocomplete="nickname" placeholder="Como vamos chamar você?" required />
+            <div class="acoes">
+              <button id="criar" type="submit">Criar sala</button>
+              <button id="regras-inicio" type="button" class="secundario">Ver regras</button>
+            </div>
+          </form>
         </div>
+        <aside class="painel convite">
+          <h2>Já tem um convite?</h2>
+          <form id="form-entrar">
+            <label class="campo" for="codigo">Código da sala</label>
+            <input id="codigo" maxlength="6" placeholder="Ex.: AB12CD" required />
+            <button id="entrar" type="submit" class="secundario">Entrar na sala</button>
+          </form>
+        </aside>
       </section>
       <section id="partida" hidden>
-        <div class="topo painel">
+        <header class="topo">
           <div>
-            <strong>Sala <span id="sala"></span></strong>
-            <button id="copiar">Copiar código</button>
-            <button id="compartilhar">Copiar link da sala</button>
+            <h2 id="modo-partida"></h2>
+            <p id="identificacao-sala">Sala <strong id="sala"></strong></p>
           </div>
-          <span id="fase"></span
-          ><button id="sair" class="secundario">Sair</button>
-        </div>
-        <div class="placar">
-          <div>Dupla A <b id="pa">0</b></div>
-          <div>Rodada <b id="rodada">0</b></div>
-          <div>Dupla B <b id="pb">0</b></div>
-        </div>
-        <div id="jogadores" class="jogadores"></div>
-        <div class="painel">
-          <h2>Mesa</h2>
-          <div id="mesa" class="mesa"></div>
-          <p id="pontas"></p>
-        </div>
-        <div class="painel">
-          <h2>Suas peças</h2>
-          <p id="vez"></p>
-          <div id="mao" class="mao"></div>
-          <p id="nome-jogador" class="nome-jogador"></p>
           <div class="acoes">
-            <button id="esquerda">Jogar à esquerda</button
-            ><button id="direita">Jogar à direita</button
-            ><button id="pronto">Estou pronto</button>
+            <button id="copiar" class="secundario">Copiar código</button>
+            <button id="compartilhar" class="secundario">Copiar convite</button>
+            <button id="regras-partida" class="secundario">Ver regras</button>
+            <button id="sair" class="secundario">Sair</button>
           </div>
-        </div>
-        <div class="painel">
-          <h2>Histórico</h2>
-          <ul id="eventos"></ul>
+        </header>
+        <div class="area-partida">
+          <div class="area-mesa">
+            <div id="jogadores" class="jogadores" aria-label="Jogadores"></div>
+            <div class="mesa-fisica">
+              <div class="feltro">
+                <div id="mesa" class="mesa" aria-label="Peças na mesa"></div>
+                <p id="mesa-vazia">Mesa vazia</p>
+              </div>
+            </div>
+            <div class="dados-mesa">
+              <span id="pontas"></span>
+              <span id="contador-cava" hidden></span>
+            </div>
+          </div>
+          <aside class="painel controles">
+            <section id="resultado-partida" class="resultado-partida" aria-labelledby="titulo-resultado" hidden>
+              <div class="efeito-resultado" aria-hidden="true"></div>
+              <div class="conteudo-resultado" role="status">
+                <div id="simbolo-resultado" aria-hidden="true"></div>
+                <h3 id="titulo-resultado"></h3>
+                <p id="detalhe-resultado"></p>
+              </div>
+              <div class="acoes">
+                <button id="revanche">Jogar de novo</button>
+              </div>
+              <p id="estado-revanche"></p>
+            </section>
+            <div id="turno" class="turno">
+              <p id="vez" role="status"></p>
+              <span id="relogio-turno" role="timer" aria-label="Tempo restante no turno" hidden></span>
+            </div>
+            <div id="barra-turno" class="barra-turno" aria-hidden="true" hidden><span></span></div>
+            <section id="painel-placar" aria-label="Placar" hidden>
+              <p id="rodada"></p>
+              <div id="placar" class="placar"></div>
+            </section>
+            <h3 id="nome-jogador"></h3>
+            <div id="mao" class="mao" aria-label="Suas peças"></div>
+            <div class="acoes">
+              <button id="esquerda">Jogar à esquerda</button>
+              <button id="direita">Jogar à direita</button>
+              <button id="comprar">Comprar peça</button>
+              <button id="pronto">Estou pronto</button>
+            </div>
+            <details class="historico">
+              <summary>Histórico da partida</summary>
+              <ul id="eventos"></ul>
+            </details>
+          </aside>
         </div>
       </section>
       <p id="aviso" role="status"></p>
     </main>
+    <dialog id="regras" aria-labelledby="titulo-regras">
+      <h2 id="titulo-regras"></h2>
+      <ul id="lista-regras"></ul>
+      <form method="dialog"><button>Fechar</button></form>
+    </dialog>
     <script type="module" src="app.js"></script>
   </body>
 </html>
