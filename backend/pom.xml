@@ -6,6 +6,7 @@
     <artifactId>domino</artifactId>
     <version>1.0.0</version>
     <properties>
+        <domino.build.directory>${project.basedir}/target</domino.build.directory>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <grpc.version>1.68.1</grpc.version>
@@ -50,6 +51,7 @@
         </dependency>
     </dependencies>
     <build>
+        <directory>${domino.build.directory}</directory>
         <extensions>
             <extension>
                 <groupId>kr.motd.maven</groupId>
@@ -98,4 +100,12 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <id>terminal</id>
+            <properties>
+                <domino.build.directory>${project.basedir}/target-terminal</domino.build.directory>
+            </properties>
+        </profile>
+    </profiles>
 </project>

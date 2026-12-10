@@ -7,12 +7,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.function.LongSupplier;
 
 public final class Partida {
     private static final int PONTOS_PARA_VENCER = 3;
     private static final long PRAZO_JOGADOR_MS = 120_000;
     private static final long ESPERA_MAQUINA_MS = 5_000;
+    private static final long PRAZO_DENUNCIA_FINAL_MS = 8_000;
 
     private final LongSupplier relogio;
     private final Random sorteio = new Random();
@@ -22,41 +24,49 @@ public final class Partida {
     }
 
     public void jogar(Sala sala, Jogador jogador, Peca solicitada, Lado lado) {
-        if (sala.fase != Fase.JOGANDO)
-            throw new AcaoInvalida("A partida está pausada ou não começou");
-
-        if (jogador.assento != sala.vez)
-            throw new AcaoInvalida("Não é a sua vez");
+        validarTurno(sala, jogador);
 
         if (!solicitada.valida())
             throw new AcaoInvalida("Peça inválida");
         Peca peca = jogador.mao.stream().filter(solicitada::equivale).findFirst()
                 .orElseThrow(() -> new AcaoInvalida("Peça não pertence à mão"));
         int antigaEsq = sala.esquerda, antigaDir = sala.direita;
-        if (sala.mesa.isEmpty()) {
-            if (ladosPossiveis(sala, peca).isEmpty())
-                throw new AcaoInvalida("A primeira peça deve ser [1|1]");
+        boolean abertura = sala.mesa.isEmpty();
+        if (!abertura && lado == null)
+            throw new AcaoInvalida("Informe ESQUERDA ou DIREITA");
+        Lado ponta = abertura ? Lado.DIREITA : lado;
+        boolean encaixa = ladosComEncaixe(sala, peca).contains(ponta);
+        if (!encaixa) {
+            if (abertura)
+                throw new AcaoInvalida("A primeira peça deve ser " + pecaDeAbertura(sala.resenha()));
+            if (!sala.resenha())
+                throw new AcaoInvalida(ponta == Lado.ESQUERDA
+                        ? "Peça não encaixa na esquerda" : "Peça não encaixa na direita");
+            if (sala.gatosRestantes(jogador) == 0)
+                throw new AcaoInvalida("Você já usou os dois gatos desta rodada");
+            sala.resenha.registrarGato(jogador);
+        }
+        if (abertura) {
             sala.mesa.add(peca);
             sala.esquerda = peca.a();
             sala.direita = peca.b();
-        } else if (lado == Lado.ESQUERDA) {
-            if (!peca.contem(sala.esquerda))
-                throw new AcaoInvalida("Peça não encaixa na esquerda");
-            int externo = peca.outroValor(sala.esquerda);
-            sala.mesa.add(0, new Peca(externo, sala.esquerda));
+        } else if (ponta == Lado.ESQUERDA) {
+            Peca colocada = encaixa ? new Peca(peca.outroValor(sala.esquerda), sala.esquerda) : solicitada;
+            sala.mesa.add(0, colocada);
             sala.indiceAbertura++;
-            sala.esquerda = externo;
-        } else if (lado == Lado.DIREITA) {
-            if (!peca.contem(sala.direita))
-                throw new AcaoInvalida("Peça não encaixa na direita");
-            int externo = peca.outroValor(sala.direita);
-            sala.mesa.add(new Peca(sala.direita, externo));
-            sala.direita = externo;
+            sala.esquerda = colocada.a();
         } else {
-            throw new AcaoInvalida("Informe ESQUERDA ou DIREITA");
+            Peca colocada = encaixa ? new Peca(sala.direita, peca.outroValor(sala.direita)) : solicitada;
+            sala.mesa.add(colocada);
+            sala.direita = colocada.b();
         }
         jogador.mao.remove(peca);
-        sala.evento(jogador.nome + " jogou " + peca + " na " + (sala.mesa.size() == 1 ? "abertura" : lado));
+        sala.evento(jogador.nome + " jogou " + peca + " na " + (abertura ? "abertura" : ponta));
+        if (sala.resenha()) {
+            sala.resenha.ultimaJogada = new Resenha.UltimaJogada(UUID.randomUUID().toString(),
+                    jogador.assento, peca, ponta, antigaEsq, antigaDir, !encaixa);
+            sala.resenha.passesConsecutivos = 0;
+        }
         if (jogador.mao.isEmpty()) {
             String tipo;
             int pontos;
@@ -73,10 +83,116 @@ public final class Partida {
                 tipo = "BATIDA COMUM";
                 pontos = 1;
             }
-            concluirRodada(sala, jogador, pontos, tipo, jogador.assento);
+            if (sala.resenha()) {
+                avancar(sala, jogador.assento);
+                abrirRevisao(sala, new Resenha.Revisao(jogador.assento, pontos, tipo));
+            } else {
+                concluirRodada(sala, jogador, pontos, tipo, jogador.assento);
+            }
         } else {
             avancar(sala, jogador.assento);
+            resolverTurnosSemAcao(sala);
         }
+    }
+
+    private void validarTurno(Sala sala, Jogador jogador) {
+        if (sala.fase != Fase.JOGANDO)
+            throw new AcaoInvalida("A partida está pausada ou não começou");
+        if (sala.aguardandoDenuncia())
+            throw new AcaoInvalida("Aguardando a janela de denúncia");
+        if (jogador.assento != sala.vez || sala.suspenso(jogador))
+            throw new AcaoInvalida("Não é a sua vez");
+    }
+
+    public boolean podePassar(Sala sala, Jogador jogador) {
+        return sala.resenha() && sala.fase == Fase.JOGANDO && !sala.aguardandoDenuncia()
+                && sala.vez == jogador.assento && !sala.suspenso(jogador) && sala.passesRestantes(jogador) > 0
+                && (!aberturaObrigatoria(sala) || jogavel(sala, jogador));
+    }
+
+    public void passar(Sala sala, Jogador jogador) {
+        validarTurno(sala, jogador);
+        if (!podePassar(sala, jogador))
+            throw new AcaoInvalida("Passe voluntário indisponível");
+        sala.resenha.registrarPasse(jogador);
+        sala.evento(jogador.nome + " passou a vez");
+        avancarAposPasse(sala, jogador.assento);
+    }
+
+    private void avancarAposPasse(Sala sala, int assento) {
+        avancar(sala, assento);
+        if (!sala.resenha() || registrarPasseDaMesa(sala, assento))
+            return;
+        resolverTurnosSemAcao(sala);
+    }
+
+    private boolean registrarPasseDaMesa(Sala sala, int assento) {
+        if (sala.mesa.isEmpty())
+            return false;
+        int ativos = jogadoresAtivos(sala).size();
+        if (ativos == 1 || ++sala.resenha.passesConsecutivos < ativos)
+            return false;
+        if (sala.resenha.ultimaJogada != null)
+            abrirRevisao(sala, new Resenha.Revisao(assento, 0, null));
+        else
+            fechada(sala, assento);
+        return true;
+    }
+
+    private void resolverTurnosSemAcao(Sala sala) {
+        if (!sala.resenha() || sala.aguardandoDenuncia())
+            return;
+        Jogador jogador = sala.porAssento(sala.vez);
+        while (!jogavel(sala, jogador) && !podeFazerGato(sala, jogador)
+                && !podeComprar(sala, jogador) && !podePassar(sala, jogador)) {
+            sala.evento(jogador.nome + " passou automaticamente por falta de jogada");
+            if (jogadoresAtivos(sala).size() == 1) {
+                concluirRodada(sala, null, 0, "Sem jogadas disponíveis", jogador.assento);
+                return;
+            }
+            avancar(sala, jogador.assento);
+            if (registrarPasseDaMesa(sala, jogador.assento))
+                return;
+            jogador = sala.porAssento(sala.vez);
+        }
+    }
+
+    private void abrirRevisao(Sala sala, Resenha.Revisao revisao) {
+        sala.resenha.revisao = revisao;
+        sala.prazoTurno = relogio.getAsLong() + PRAZO_DENUNCIA_FINAL_MS;
+    }
+
+    public String denunciar(Sala sala, Jogador jogador, String jogada) {
+        if (!sala.podeDenunciar(jogador) || !sala.resenha.ultimaJogada.id().equals(jogada)
+                || (sala.aguardandoDenuncia() && relogio.getAsLong() >= sala.prazoTurno))
+            throw new AcaoInvalida("Essa jogada já não pode ser denunciada");
+        Resenha.UltimaJogada ultima = sala.resenha.ultimaJogada;
+        if (!ultima.gato())
+            return "A peça encaixava. Nenhuma punição aplicada.";
+
+        Jogador denunciado = sala.porAssento(ultima.assento());
+        if (ultima.lado() == Lado.ESQUERDA) {
+            sala.mesa.remove(0);
+            sala.indiceAbertura--;
+        } else {
+            sala.mesa.remove(sala.mesa.size() - 1);
+        }
+        sala.esquerda = ultima.esquerda();
+        sala.direita = ultima.direita();
+        denunciado.mao.add(ultima.peca());
+        sala.resenha.suspender(denunciado, sala.rodada + 1);
+        sala.resenha.ultimaJogada = null;
+        sala.resenha.revisao = null;
+        sala.resenha.passesConsecutivos = 0;
+        marcarPrazo(sala);
+        sala.evento(jogador.nome + " denunciou o gato de " + denunciado.nome
+                + ". A peça voltou para a mão. " + denunciado.nome + " fica fora da próxima rodada.");
+        resolverTurnosSemAcao(sala);
+        return "Gato confirmado. O jogador fica fora da próxima rodada.";
+    }
+
+    private List<Jogador> jogadoresAtivos(Sala sala) {
+        return sala.jogadores.stream().filter(jogador -> !sala.suspenso(jogador)).toList();
     }
 
     public void iniciarComNovosAssentos(Sala sala) {
@@ -92,6 +208,7 @@ public final class Partida {
     public void iniciar(Sala sala) {
         sala.pontos = new int[sala.modo.ladosNoPlacar()];
         sala.rodada = 0;
+        if (sala.resenha()) sala.resenha = new Resenha();
         sala.vencedor = -1;
         sala.resultado = "";
         sala.inicioPausa = 0;
@@ -102,6 +219,13 @@ public final class Partida {
 
     private void novaRodada(Sala sala, int abridor) {
         sala.rodada++;
+        List<Jogador> ativos = jogadoresAtivos(sala);
+        if (ativos.isEmpty()) {
+            sala.evento("Rodada " + sala.rodada + " pulada. Todos os jogadores estavam suspensos.");
+            sala.rodada++;
+            ativos = jogadoresAtivos(sala);
+        }
+        if (sala.resenha()) sala.resenha.novaRodada(sala.rodada);
         sala.mesa.clear();
         sala.indiceAbertura = 0;
         sala.esquerda = -1;
@@ -112,47 +236,63 @@ public final class Partida {
                 baralho.add(new Peca(ladoEsquerdoPeca, ladoDireitoPeca));
         int lugares = sala.modo.lugares();
         int porJogador = sala.comCava ? 7 : baralho.size() / lugares;
-        int totalDistribuido = lugares * porJogador;
+        ativos = ativos.stream().sorted(Comparator.comparingInt(jogador -> jogador.assento)).toList();
+        int totalDistribuido = ativos.size() * porJogador;
         do {
             Collections.shuffle(baralho, sorteio);
-        } while (!distribuicaoValida(baralho, lugares, totalDistribuido, sala.rodada == 1));
+        } while (!distribuicaoValida(baralho, ativos.size(), totalDistribuido, sala.rodada == 1, sala.resenha()));
         for (Jogador jogador : sala.jogadores)
             jogador.mao.clear();
         for (int indice = 0; indice < totalDistribuido; indice++)
-            sala.porAssento(indice % lugares).mao.add(baralho.get(indice));
+            ativos.get(indice % ativos.size()).mao.add(baralho.get(indice));
         sala.cava.clear();
         if (sala.comCava)
             sala.cava.addAll(baralho.subList(totalDistribuido, baralho.size()));
 
         if (abridor >= 0) {
-            sala.vez = abridor;
+            sala.vez = sala.suspenso(sala.porAssento(abridor)) ? proximoAtivo(sala, abridor) : abridor;
         } else {
-            sala.vez = sala.jogadores.stream().filter(jogador -> jogador.mao.stream().anyMatch(this::buchaDeUm))
+            sala.vez = sala.jogadores.stream().filter(jogador -> jogador.mao.contains(pecaDeAbertura(sala.resenha())))
                     .findFirst().orElseThrow().assento;
         }
         marcarPrazo(sala);
         sala.evento("Rodada " + sala.rodada + " iniciada. " + sala.porAssento(sala.vez).nome + " começa");
     }
 
-    private boolean buchaDeUm(Peca peca) {
-        return peca.bucha() && peca.contem(1);
+    private Peca pecaDeAbertura(boolean resenha) {
+        int valor = resenha ? 6 : 1;
+        return new Peca(valor, valor);
     }
 
-    private boolean distribuicaoValida(List<Peca> baralho, int lugares, int total, boolean primeiraRodada) {
+    private boolean aberturaObrigatoria(Sala sala) {
+        return sala.mesa.isEmpty() && sala.rodada == 1;
+    }
+
+    private boolean distribuicaoValida(List<Peca> baralho, int lugares, int total, boolean primeiraRodada, boolean resenha) {
         int[] buchas = new int[lugares];
         boolean temAbertura = !primeiraRodada;
         for (int indice = 0; indice < total; indice++) {
             Peca peca = baralho.get(indice);
-            if (peca.bucha() && ++buchas[indice % lugares] == 5)
+            if (!resenha && peca.bucha() && ++buchas[indice % lugares] == 5)
                 return false;
-            temAbertura |= buchaDeUm(peca);
+            temAbertura |= peca.equals(pecaDeAbertura(resenha));
         }
         return temAbertura;
     }
 
-    public List<Lado> ladosPossiveis(Sala sala, Peca peca) {
+    private boolean podeFazerGato(Sala sala, Jogador jogador) {
+        return !sala.mesa.isEmpty() && sala.gatosRestantes(jogador) > 0 && !jogador.mao.isEmpty();
+    }
+
+    public List<Lado> ladosPossiveis(Sala sala, Jogador jogador, Peca peca) {
+        if (podeFazerGato(sala, jogador))
+            return List.of(Lado.ESQUERDA, Lado.DIREITA);
+        return ladosComEncaixe(sala, peca);
+    }
+
+    private List<Lado> ladosComEncaixe(Sala sala, Peca peca) {
         if (sala.mesa.isEmpty()) {
-            boolean aberturaValida = sala.rodada != 1 || buchaDeUm(peca);
+            boolean aberturaValida = !aberturaObrigatoria(sala) || peca.equals(pecaDeAbertura(sala.resenha()));
             return aberturaValida ? List.of(Lado.DIREITA) : List.of();
         }
         List<Lado> lados = new ArrayList<>(2);
@@ -164,12 +304,13 @@ public final class Partida {
     }
 
     private boolean jogavel(Sala sala, Jogador jogador) {
-        return jogador.mao.stream().anyMatch(peca -> !ladosPossiveis(sala, peca).isEmpty());
+        return jogador.mao.stream().anyMatch(peca -> !ladosComEncaixe(sala, peca).isEmpty());
     }
 
     public boolean podeComprar(Sala sala, Jogador jogador) {
         return sala.fase == Fase.JOGANDO && sala.vez == jogador.assento
-                && sala.comCava && !sala.cava.isEmpty() && !jogavel(sala, jogador);
+                && !sala.aguardandoDenuncia() && !sala.suspenso(jogador)
+                && !(sala.resenha() && aberturaObrigatoria(sala)) && sala.comCava && !sala.cava.isEmpty() && !jogavel(sala, jogador);
     }
 
     public boolean comprar(Sala sala, Jogador jogador) {
@@ -178,14 +319,26 @@ public final class Partida {
         Peca comprada = sala.cava.remove(sala.cava.size() - 1);
         jogador.mao.add(comprada);
         sala.evento(jogador.nome + " comprou uma peça");
-        if (!ladosPossiveis(sala, comprada).isEmpty())
+        if (!ladosComEncaixe(sala, comprada).isEmpty())
             return true;
         sala.evento(jogador.nome + " comprou sem encaixe e passou a vez");
-        avancar(sala, jogador.assento);
+        avancarAposPasse(sala, jogador.assento);
         return false;
     }
 
+    private int proximoAtivo(Sala sala, int assento) {
+        do {
+            assento = (assento + 1) % sala.modo.lugares();
+        } while (sala.suspenso(sala.porAssento(assento)));
+        return assento;
+    }
+
     private void avancar(Sala sala, int assento) {
+        if (sala.resenha()) {
+            sala.vez = proximoAtivo(sala, assento);
+            marcarPrazo(sala);
+            return;
+        }
         if (sala.cava.isEmpty() && sala.jogadores.stream().noneMatch(jogador -> jogavel(sala, jogador))) {
             fechada(sala, assento);
             return;
@@ -211,6 +364,17 @@ public final class Partida {
         if (sala.fase != Fase.JOGANDO || sala.prazoTurno == 0 || agora < sala.prazoTurno)
             return false;
 
+        if (sala.aguardandoDenuncia()) {
+            Resenha.Revisao revisao = sala.resenha.revisao;
+            if (revisao.mesaFechada()) {
+                fechada(sala, revisao.assento());
+            } else {
+                Jogador vencedor = sala.porAssento(revisao.assento());
+                concluirRodada(sala, vencedor, revisao.pontos(), revisao.motivo(), vencedor.assento);
+            }
+            return true;
+        }
+
         Jogador jogador = sala.porAssento(sala.vez);
         if (!jogador.bot)
             sala.evento(jogador.nome + " esgotou o tempo");
@@ -219,12 +383,17 @@ public final class Partida {
             return true;
 
         List<Peca> candidatas = jogador.mao.stream()
-                .filter(peca -> !ladosPossiveis(sala, peca).isEmpty()).toList();
+                .filter(peca -> !ladosComEncaixe(sala, peca).isEmpty()).toList();
+        if (candidatas.isEmpty() && sala.resenha()) {
+            sala.evento(jogador.nome + " passou automaticamente por falta de encaixe");
+            avancarAposPasse(sala, jogador.assento);
+            return true;
+        }
         Peca peca = jogador.bot
                 ? candidatas.stream().max(Comparator.comparingInt(Peca::soma))
                         .orElseThrow()
                 : candidatas.get(sorteio.nextInt(candidatas.size()));
-        List<Lado> lados = ladosPossiveis(sala, peca);
+        List<Lado> lados = ladosComEncaixe(sala, peca);
         Lado lado = lados.get(jogador.bot ? 0 : sorteio.nextInt(lados.size()));
         jogar(sala, jogador, peca, lado);
         return true;
@@ -251,9 +420,10 @@ public final class Partida {
     }
 
     private void fechada(Sala sala, int fechador) {
-        int menor = sala.jogadores.stream().mapToInt(this::somaDaMao).min().orElseThrow();
+        List<Jogador> ativos = jogadoresAtivos(sala);
+        int menor = ativos.stream().mapToInt(this::somaDaMao).min().orElseThrow();
         Map<Integer, Jogador> menoresPorLado = new LinkedHashMap<>();
-        for (Jogador jogador : sala.jogadores) {
+        for (Jogador jogador : ativos) {
             int soma = somaDaMao(jogador);
             sala.evento(jogador.nome + ": " + soma + " pontos nas peças");
             if (soma == menor)

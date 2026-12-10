@@ -1,15 +1,64 @@
-// As medidas são relativas ao lado curto de uma peça. As duas pontas da mesa
-// serpenteiam em regiões opostas, com a peça de abertura fixa no centro.
-const LIMITE_HORIZONTAL = 9.5;
+// Medidas em unidades do lado curto. Cada ponta serpenteia para um lado
+// do feltro, com a peça de abertura no centro.
+const LIMITE_HORIZONTAL = 9;
 const DISTANCIA_VERTICAL_MINIMA = 2;
 export const UNIDADES_DO_FELTRO = 23;
+
+const ehBucha = (peca) => Boolean(peca && peca.a === peca.b);
+
+function dobraHorizontal(mesa, indice, lado, x, direcao, anteriorBucha) {
+  if (ehBucha(mesa[indice])) return false;
+  const espaco = LIMITE_HORIZONTAL - direcao * x;
+  if (espaco < 2) return true;
+  if (anteriorBucha) return false;
+
+  // Olhe até a próxima oportunidade de dobrar numa peça comum sem uma bucha
+  // atrás. Se o trecho reto não couber, a peça comum atual faz a curva.
+  let necessario = 2;
+  for (let proxima = indice + lado; ehBucha(mesa[proxima]); proxima += 2 * lado) {
+    necessario += 3;
+  }
+  return necessario > espaco;
+}
 
 export function disporPecas(mesa, indiceAbertura) {
   if (!mesa.length) return [];
 
+  const comFolga = tracarCorrente(mesa, indiceAbertura, Infinity);
+  const [topo, base] = limitesVerticais(comFolga);
+  if (base - topo <= UNIDADES_DO_FELTRO) return ajustarAltura(comFolga, topo, base);
+
+  // Numa sequência longa de peças comuns alternadas com buchas, a
+  // coluna pode precisar voltar mais cedo para caber no feltro.
+  const compacta = tracarCorrente(mesa, indiceAbertura, 2.5);
+  return ajustarAltura(compacta, ...limitesVerticais(compacta));
+}
+
+function limitesVerticais(pecas) {
+  let topo = 0;
+  let base = 0;
+  for (const { y, angulo } of pecas) {
+    const meiaAltura = angulo === 90 ? 1 : 0.5;
+    topo = Math.min(topo, y - meiaAltura);
+    base = Math.max(base, y + meiaAltura);
+  }
+  return [topo, base];
+}
+
+function ajustarAltura(pecas, topo, base) {
+  const margem = UNIDADES_DO_FELTRO / 2;
+  const deslocamento = Math.max(0, base - margem) + Math.min(0, topo + margem);
+  if (!deslocamento) return pecas;
+  return pecas.map((peca) => ({
+    ...peca,
+    y: peca.y - deslocamento,
+    ...(peca.saida && { saida: { x: peca.saida.x, y: peca.saida.y - deslocamento } }),
+  }));
+}
+
+function tracarCorrente(mesa, indiceAbertura, limiteDepoisDaBucha) {
   const resultado = new Array(mesa.length);
-  const abertura = mesa[indiceAbertura];
-  const buchaInicial = abertura.a === abertura.b;
+  const buchaInicial = ehBucha(mesa[indiceAbertura]);
   resultado[indiceAbertura] = { x: 0, y: 0, angulo: buchaInicial ? 90 : 0 };
 
   for (const lado of [-1, 1]) {
@@ -21,25 +70,24 @@ export function disporPecas(mesa, indiceAbertura) {
     let anteriorBucha = buchaInicial;
 
     for (let indice = indiceAbertura + lado; mesa[indice]; indice += lado) {
-      const bucha = mesa[indice].a === mesa[indice].b;
+      const bucha = ehBucha(mesa[indice]);
       const comprimento = bucha ? 1 : 2;
-      // Reserve espaço para encaixar outra peça em linha reta depois de uma bucha.
-      const espacoDepoisDaBucha = bucha ? 2 : 0;
-      const chegouAoLimite = naVertical
-        ? lado * (y - ultimaLinha) >= DISTANCIA_VERTICAL_MINIMA - (bucha ? 0.5 : 0)
-        : direcaoHorizontal * x + comprimento + espacoDepoisDaBucha > LIMITE_HORIZONTAL;
-      const virar = chegouAoLimite && !anteriorBucha;
+      const distanciaVertical = lado * (y - ultimaLinha);
+      const virar = naVertical
+        ? !bucha && distanciaVertical >= DISTANCIA_VERTICAL_MINIMA &&
+          (!anteriorBucha || distanciaVertical >= limiteDepoisDaBucha)
+        : dobraHorizontal(mesa, indice, lado, x, direcaoHorizontal, anteriorBucha);
 
-      // Numa curva, a metade interna da peça recebe o encaixe pelo lado.
-      // Uma bucha fica atravessada à nova direção e recebe o encaixe pela extremidade.
+      // A curva sempre é feita por uma peça comum. Sua metade interna
+      // se conecta de lado à peça anterior.
       if (virar) {
         if (naVertical) {
-          y += lado * (bucha ? 1 : 0.5);
+          y += lado * 0.5;
           direcaoHorizontal *= -1;
           x -= direcaoHorizontal * 0.5;
           ultimaLinha = y;
         } else {
-          x += direcaoHorizontal * (bucha ? 1 : 0.5);
+          x += direcaoHorizontal * 0.5;
           y -= lado * 0.5;
         }
         naVertical = !naVertical;
@@ -50,9 +98,16 @@ export function disporPecas(mesa, indiceAbertura) {
       const angulo = naVertical
         ? (bucha ? 0 : 90)
         : (bucha ? 90 : direcaoHorizontal === lado ? 0 : 180);
-      resultado[indice] = { x: x + passoX, y: y + passoY, angulo };
+      const centroX = x + passoX;
+      const centroY = y + passoY;
       x += 2 * passoX;
       y += 2 * passoY;
+      resultado[indice] = {
+        x: centroX,
+        y: centroY,
+        angulo,
+        saida: { x: x + (naVertical ? 0 : direcaoHorizontal * 0.5), y: y + (naVertical ? lado * 0.5 : 0) },
+      };
       anteriorBucha = bucha;
     }
   }

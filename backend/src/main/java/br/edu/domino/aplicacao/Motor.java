@@ -62,6 +62,8 @@ public final class Motor {
         }
         if (comando instanceof Comando.Revanche revanche)
             return salas.confirmarRevanche(sala, jogador, revanche.partida());
+        if (comando instanceof Comando.Denunciar denunciar)
+            return partidas.denunciar(sala, jogador, denunciar.jogada());
         return executarOperacao(sala, jogador, (Comando.Operacao) comando);
     }
 
@@ -83,6 +85,9 @@ public final class Motor {
         if (operacao instanceof Comando.Jogar jogar) {
             partidas.jogar(sala, jogador, jogar.peca(), jogar.lado());
             mensagem = "Jogada aceita";
+        } else if (operacao instanceof Comando.Passar) {
+            partidas.passar(sala, jogador);
+            mensagem = "Você passou a vez";
         } else {
             mensagem = partidas.comprar(sala, jogador)
                     ? "Peça comprada"

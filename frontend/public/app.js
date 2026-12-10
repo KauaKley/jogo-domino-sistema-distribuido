@@ -39,43 +39,82 @@ const modos = { DUPLAS: "Duplas", DUELO: "Duelo", TRIO: "Trio" };
 const aceitaCava = (modo) => modo === "DUELO" || modo === "TRIO";
 const escolhaInicial = () => document.querySelector('input[name="modo"]:checked').value;
 const soloEscolhido = () => escolhaInicial() === "SOLO";
-const modoEscolhido = () => soloEscolhido()
-  ? document.querySelector('input[name="formato-solo"]:checked').value
-  : escolhaInicial();
+const resenhaEscolhida = () => escolhaInicial() === "RESENHA";
+const modoEscolhido = () => {
+  if (soloEscolhido()) return document.querySelector('input[name="formato-solo"]:checked').value;
+  if (resenhaEscolhida()) return document.querySelector('input[name="formato-resenha"]:checked').value;
+  return escolhaInicial();
+};
 const cavaEscolhida = () => aceitaCava(modoEscolhido()) && buscarElementoPorId("com-cava").checked;
 const convite = new URLSearchParams(location.search).get("sala")?.trim().toUpperCase();
 if (convite && convite !== sala) sala = "";
 buscarElementoPorId("nome").value = nome;
 buscarElementoPorId("codigo").value = convite || sala;
 
+function mostrarAcesso({ editarNome = false, focar = false } = {}) {
+  const pedirNome = editarNome || !nome;
+  buscarElementoPorId("aplicativo").dataset.tela = pedirNome ? "nome" : "inicio";
+  buscarElementoPorId("fundo-dominos").hidden = false;
+  buscarElementoPorId("identificacao").hidden = !pedirNome;
+  buscarElementoPorId("acesso").hidden = pedirNome;
+  buscarElementoPorId("partida").hidden = true;
+  buscarElementoPorId("nome-ativo").textContent = nome;
+  if (pedirNome && focar) {
+    buscarElementoPorId("nome").value = nome;
+    buscarElementoPorId("nome").focus();
+  } else if (focar) {
+    buscarElementoPorId(convite && buscarElementoPorId("codigo").value ? "codigo" : "titulo-acesso").focus();
+  }
+}
+
+mostrarAcesso();
+buscarElementoPorId("editar-nome").onclick = () => mostrarAcesso({ editarNome: true, focar: true });
+buscarElementoPorId("form-nome").onsubmit = (evento) => {
+  evento.preventDefault();
+  const campo = buscarElementoPorId("nome");
+  const informado = campo.value.trim();
+  if (!informado) {
+    aviso("Informe seu nome para continuar");
+    campo.focus();
+    return;
+  }
+  nome = informado;
+  sessionStorage.setItem("domino-nome", nome);
+  aviso("");
+  mostrarAcesso({ focar: true });
+};
+
 function atualizarModo() {
   buscarElementoPorId("formatos-solo").hidden = !soloEscolhido();
+  buscarElementoPorId("formatos-resenha").hidden = !resenhaEscolhida();
   buscarElementoPorId("opcao-cava").hidden = !aceitaCava(modoEscolhido());
   buscarElementoPorId("criar").textContent = soloEscolhido() ? "Começar partida" : "Criar sala";
 }
 for (const grupo of document.querySelectorAll(".modos")) grupo.onchange = atualizarModo;
 atualizarModo();
 
-function mostrarRegras(modo, cava, solo) {
-  const regras = ["Encaixe uma peça com o mesmo número em uma das pontas."];
+function mostrarRegras(modo, cava, solo, resenha) {
+  const regras = [];
+  const abertura = resenha ? "Quem tem [6|6] abre a primeira rodada com essa peça." : "Quem tem [1|1] abre a primeira rodada.";
+  if (!resenha) regras.push("Encaixe uma peça com o mesmo número em uma das pontas.");
   if (modo === "DUPLAS") {
     const participantes = solo
       ? "Você e uma máquina formam uma dupla contra outras duas máquinas."
       : "Quatro pessoas formam duas duplas.";
-    regras.unshift(participantes + " São sete peças por jogador. Quem tem [1|1] abre a primeira rodada.");
-    regras.push("Sem encaixe, o turno passa automaticamente.");
+    regras.unshift(participantes + " São sete peças por jogador. " + abertura);
+    if (!resenha) regras.push("Sem encaixe, o turno passa automaticamente.");
   } else {
     const quantidade = cava ? 7 : modo === "DUELO" ? 14 : 9;
     const participantes = {
       DUELO: solo ? "Você contra uma máquina." : "Duas pessoas, uma contra a outra.",
       TRIO: solo ? "Você e duas máquinas, todos contra todos." : "Três pessoas, todos contra todos.",
     };
-    regras.unshift(participantes[modo] + " Cada jogador recebe " + quantidade + " peças. Quem tem [1|1] abre a primeira rodada.");
+    regras.unshift(participantes[modo] + " Cada jogador recebe " + quantidade + " peças. " + abertura);
     if (cava) {
       regras.push("A cava começa com " + (modo === "DUELO" ? 14 : 7) + " peças. Sem encaixe, compre uma única peça no seu turno. Se ela encaixar, você pode jogá-la. Se ela não encaixar, a vez passa automaticamente.");
     } else {
       if (modo === "TRIO") regras.push("Uma peça fica fora da rodada.");
-      regras.push("Sem encaixe, o turno passa automaticamente.");
+      if (!resenha) regras.push("Sem encaixe, o turno passa automaticamente.");
     }
   }
   regras.push(
@@ -84,9 +123,18 @@ function mostrarRegras(modo, cava, solo) {
     "Se o jogo fechar, quem tiver a menor soma na mão ganha 3 pontos. Nas duplas, essa pontuação vai para a dupla da pessoa. Em caso de empate na menor soma, quem fechou a mesa ou sua dupla fica fora do desempate. Se sobrarem empatados, a rodada fica sem pontuação.",
     "Quem vence a rodada abre a seguinte. Se a rodada ficar empatada, abre quem jogaria depois de quem fechou."
   );
+  if (resenha) regras.push(
+    "Só online. A mão pode ter quantas buchas o sorteio entregar.",
+    "Você pode passar até duas vezes por rodada, mesmo tendo uma peça que encaixa.",
+    "Você pode fazer até dois gatos por rodada. Ao colar uma peça sem encaixe, escolha qual metade fica na ponta. Qualquer outro jogador pode denunciar antes da peça seguinte.",
+    "Se não houver encaixe, gato disponível, passe voluntário nem compra na cava, a vez passa automaticamente.",
+    "Se a denúncia for confirmada, a peça volta para a mão e o jogador fica fora da próxima rodada.",
+    "Se a rodada for terminar, a denúncia fica aberta por oito segundos. Se todos os jogadores da rodada passarem em sequência, a mesa fecha.",
+    "Se o tempo acabar sem encaixe, o jogo compra quando houver cava disponível ou passa a vez automaticamente."
+  );
   if (solo) regras.push("Cada máquina espera cinco segundos antes de jogar.");
   regras.push("Você tem dois minutos por turno. Se o tempo acabar, o jogo escolhe uma peça válida da mão ao acaso. Com cava, compra uma peça se necessário.");
-  buscarElementoPorId("titulo-regras").textContent = "Regras · " + (solo ? "Solo · " : "") + modos[modo];
+  buscarElementoPorId("titulo-regras").textContent = "Regras · " + (solo ? "Solo · " : resenha ? "Resenha · " : "") + modos[modo];
   buscarElementoPorId("lista-regras").replaceChildren(...regras.map((regra) => {
     const item = document.createElement("li");
     item.textContent = regra;
@@ -95,8 +143,8 @@ function mostrarRegras(modo, cava, solo) {
   buscarElementoPorId("regras").showModal();
 }
 
-buscarElementoPorId("regras-inicio").onclick = () => mostrarRegras(modoEscolhido(), cavaEscolhida(), soloEscolhido());
-buscarElementoPorId("regras-partida").onclick = () => mostrarRegras(estado.modo, estado.comCava, estado.solo);
+buscarElementoPorId("regras-inicio").onclick = () => mostrarRegras(modoEscolhido(), cavaEscolhida(), soloEscolhido(), resenhaEscolhida());
+buscarElementoPorId("regras-partida").onclick = () => mostrarRegras(estado.modo, estado.comCava, estado.solo, estado.resenha);
 
 let geracao = 0;
 let ultimoErroDaConsulta = "";
@@ -116,7 +164,7 @@ function atualizarContagem() {
   const urgente = !maquina && segundos <= 10;
   relogio.classList.toggle("urgente", urgente);
   barra.classList.toggle("urgente", urgente);
-  barra.style.setProperty("--proporcao", Math.max(0, Math.min(1, restante / (maquina ? 5000 : 120000))));
+  barra.style.setProperty("--proporcao", Math.max(0, Math.min(1, restante / (estado.aguardandoDenuncia ? 8000 : maquina ? 5000 : 120000))));
 }
 setInterval(atualizarContagem, 200);
 let temporizadorAviso;
@@ -169,24 +217,22 @@ async function agir(acao, extra = {}) {
     ocupado = false;
   }
 }
-buscarElementoPorId("form-criar").onsubmit = (evento) => {
-  evento.preventDefault();
-  if (ocupado) return;
-  nome = buscarElementoPorId("nome").value.trim();
-  if (!nome) return aviso("Informe seu nome");
-  agir("CRIAR", { modo: modoEscolhido(), comCava: cavaEscolhida(), solo: soloEscolhido() });
+buscarElementoPorId("criar").onclick = () => {
+  if (ocupado || !nome) return;
+  agir("CRIAR", { modo: modoEscolhido(), comCava: cavaEscolhida(), solo: soloEscolhido(), resenha: resenhaEscolhida() });
 };
 buscarElementoPorId("form-entrar").onsubmit = (evento) => {
   evento.preventDefault();
-  if (ocupado) return;
-  nome = buscarElementoPorId("nome").value.trim();
+  if (ocupado || !nome) return;
   const codigo = buscarElementoPorId("codigo").value.trim().toUpperCase();
-  if (!nome || !codigo) return aviso("Informe seu nome e o código da sala");
+  if (!codigo) return aviso("Informe o código da sala");
   agir("ENTRAR", { sala: codigo });
 };
 buscarElementoPorId("pronto").onclick = () => agir("PRONTO");
 buscarElementoPorId("revanche").onclick = () => agir("REVANCHE", { operacao: String(estado.partida) });
 buscarElementoPorId("comprar").onclick = () => agir("COMPRAR", { operacao: novoId() });
+buscarElementoPorId("passar").onclick = () => agir("PASSAR", { operacao: novoId() });
+buscarElementoPorId("denunciar").onclick = () => agir("DENUNCIAR", { operacao: estado.jogadaDenunciavel });
 buscarElementoPorId("sair").onclick = async () => {
   if (!await agir("SAIR")) return;
   sessionStorage.removeItem("domino-sala");
@@ -197,10 +243,9 @@ buscarElementoPorId("sair").onclick = async () => {
   estado = null;
   selecionada = null;
   assinaturaMesa = "";
-  buscarElementoPorId("mesa").replaceChildren();
+  buscarElementoPorId("pecas-mesa").replaceChildren();
   buscarElementoPorId("codigo").value = "";
-  buscarElementoPorId("partida").hidden = true;
-  buscarElementoPorId("acesso").hidden = false;
+  mostrarAcesso({ focar: true });
 };
 buscarElementoPorId("copiar").onclick = async () => {
   try {
@@ -233,7 +278,7 @@ const pontosPorFace = [
   [1, 5, 9],
   [1, 3, 7, 9],
   [1, 3, 5, 7, 9],
-  [1, 3, 4, 6, 7, 9],
+  [1, 2, 3, 7, 8, 9],
 ];
 function criarElementoPeca(
   { a: ladoEsquerdoPeca, b: ladoDireitoPeca },
@@ -253,7 +298,10 @@ function criarElementoPeca(
     face.setAttribute("aria-hidden", "true");
     for (const posicao of pontosPorFace[valorMetade]) {
       const ponto = document.createElement("i");
-      ponto.style.gridArea = `${Math.ceil(posicao / 3)} / ${((posicao - 1) % 3) + 1}`;
+      const linha = Math.floor((posicao - 1) / 3);
+      const coluna = (posicao - 1) % 3;
+      ponto.style.setProperty("--ponto-deitado", (linha + 1) + " / " + (coluna + 1));
+      ponto.style.setProperty("--ponto-em-pe", (coluna + 1) + " / " + (3 - linha));
       face.append(ponto);
     }
     elemento.append(face);
@@ -261,11 +309,16 @@ function criarElementoPeca(
   return elemento;
 }
 buscarElementoPorId("marca-icone").append(criarElementoPeca({ a: 4, b: 3 }));
+const pecasDeFundo = [
+  { a: 6, b: 2 }, { a: 1, b: 4 }, { a: 6, b: 6 },
+  { a: 3, b: 5 }, { a: 0, b: 4 }, { a: 5, b: 2 },
+];
+buscarElementoPorId("fundo-dominos").append(...pecasDeFundo.map((peca) => criarElementoPeca(peca)));
 
 function desenharMesa() {
   const mesa = buscarElementoPorId("mesa");
   if (!estado || !mesa.clientWidth) {
-    mesa.replaceChildren();
+    buscarElementoPorId("pecas-mesa").replaceChildren();
     return;
   }
   const abertura = estado.indiceAbertura ?? 0;
@@ -280,8 +333,21 @@ function desenharMesa() {
     elemento.style.transform = "translate(-50%, -50%) rotate(" + angulo + "deg)";
     return elemento;
   });
-  mesa.replaceChildren(...pecas);
+  buscarElementoPorId("pecas-mesa").replaceChildren(...pecas);
+  posicionarAlvo("esquerda", posicoes[0], -1);
+  posicionarAlvo("direita", posicoes.at(-1), 1);
 }
+
+function posicionarAlvo(lado, ponta, sentido) {
+  const botao = buscarElementoPorId("alvo-" + lado);
+  const ponto = ponta?.saida ?? (ponta ? { x: sentido * (ponta.angulo === 90 ? 1.65 : 2), y: ponta.y } : { x: 0, y: 0 });
+  const percentual = (coordenada) => Math.max(5, Math.min(95, 50 + 100 * coordenada / UNIDADES_DO_FELTRO));
+  botao.style.left = percentual(ponto.x) + "%";
+  botao.style.top = percentual(ponto.y) + "%";
+}
+posicionarAlvo("esquerda", null, -1);
+posicionarAlvo("direita", null, 1);
+
 let larguraMesa = 0;
 let assinaturaMesa = "";
 new ResizeObserver(([entrada]) => {
@@ -328,13 +394,16 @@ function mostrarResultado(jogadores) {
 }
 
 function desenhar() {
+  buscarElementoPorId("aplicativo").dataset.tela = "partida";
+  buscarElementoPorId("fundo-dominos").hidden = true;
+  buscarElementoPorId("identificacao").hidden = true;
   buscarElementoPorId("acesso").hidden = true;
   buscarElementoPorId("partida").hidden = false;
   buscarElementoPorId("sala").textContent = sala;
   const duplas = estado.modo === "DUPLAS";
   const solo = estado.solo;
   const salaCheia = estado.jogadores.length >= estado.lugares;
-  buscarElementoPorId("modo-partida").textContent = (solo ? "Solo · " : "") + modos[estado.modo] +
+  buscarElementoPorId("modo-partida").textContent = (solo ? "Solo · " : estado.resenha ? "Resenha · " : "") + modos[estado.modo] +
     (aceitaCava(estado.modo) ? (estado.comCava ? " · Com cava" : " · Sem cava") : "");
   buscarElementoPorId("identificacao-sala").hidden = solo;
   buscarElementoPorId("copiar").hidden = solo || salaCheia;
@@ -362,7 +431,8 @@ function desenhar() {
     const situacao = estado.fase === "AGUARDANDO"
       ? (jogador.pronto ? "Pronto" : "Aguardando")
       : (jogador.quantidade === 1 ? "1 peça" : jogador.quantidade + " peças");
-    detalhe.textContent = [...equipe, situacao, ...(!jogador.conectado ? ["Desconectado"] : [])].join(" · ");
+    detalhe.textContent = [...equipe, jogador.suspenso ? "Suspenso nesta rodada" : situacao,
+      ...(!jogador.conectado ? ["Desconectado"] : [])].join(" · ");
     elemento.append(nome, detalhe);
     return elemento;
   }));
@@ -375,7 +445,6 @@ function desenhar() {
   buscarElementoPorId("pontas").textContent = estado.mesa.length
     ? `Pontas: ${estado.esquerda} e ${estado.direita}`
     : "";
-  buscarElementoPorId("mesa-vazia").hidden = estado.mesa.length > 0;
   const contadorCava = buscarElementoPorId("contador-cava");
   contadorCava.hidden = !estado.comCava;
   contadorCava.textContent = "Cava: " + estado.cavaRestante;
@@ -435,11 +504,15 @@ function desenhar() {
         ? jogadores.length === estado.lugares
           ? "Aguardando todos confirmarem"
           : jogadores.length + " de " + estado.lugares + " jogadores na sala"
-        : estado.podeComprar
-          ? "Sua vez. Compre uma peça da cava."
-          : estado.vez === estado.meuAssento
-            ? "Sua vez. Escolha uma peça."
-            : "Vez de " + jogadorDaVez?.nome;
+        : estado.aguardandoDenuncia
+          ? "Encerrando a rodada. Última chance de denunciar."
+          : jogadorLocal?.suspenso
+            ? "Você está fora desta rodada."
+            : estado.podeComprar && !estado.resenha
+              ? "Sua vez. Compre uma peça da cava."
+              : estado.vez === estado.meuAssento
+                ? (selecionada ? "Escolha uma posição marcada na mesa." : "Sua vez. Escolha uma peça.")
+                : "Vez de " + jogadorDaVez?.nome;
   atualizarContagem();
   const indicadorVez = buscarElementoPorId("vez");
   if (indicadorVez.textContent !== mensagemVez) indicadorVez.textContent = mensagemVez;
@@ -448,23 +521,29 @@ function desenhar() {
   pronto.disabled = Boolean(jogadorLocal?.pronto);
   pronto.textContent = jogadorLocal?.pronto ? "Pronto" : "Estou pronto";
   buscarElementoPorId("comprar").hidden = !estado.podeComprar;
+  const passar = buscarElementoPorId("passar");
+  passar.hidden = !estado.podePassar;
+  passar.textContent = "Passar (" + estado.passesRestantes + " restantes)";
+  buscarElementoPorId("denunciar").hidden = !estado.jogadaDenunciavel;
+  const gatos = buscarElementoPorId("gatos-restantes");
+  gatos.hidden = !estado.resenha || estado.fase !== "JOGANDO" || jogadorLocal?.suspenso;
+  gatos.textContent = "Gatos nesta rodada: " + estado.gatosRestantes + " disponíveis";
+  const jogada = possibilidades.find((opcao) => selecionada && opcao.a === selecionada.a && opcao.b === selecionada.b);
   for (const lado of ["esquerda", "direita"]) {
-    const botaoLado = buscarElementoPorId(lado);
-    botaoLado.hidden =
-      estado.fase !== "JOGANDO" || estado.vez !== estado.meuAssento || estado.podeComprar ||
-      (estado.mesa.length === 0 && lado === "esquerda");
-    botaoLado.textContent = estado.mesa.length === 0 ? "Abrir mesa"
-      : lado === "esquerda" ? "Jogar à esquerda" : "Jogar à direita";
-    const jogadaDaPecaSelecionada = possibilidades.find(
-      (jogadaPossivel) =>
-        selecionada &&
-        jogadaPossivel.a === selecionada.a &&
-        jogadaPossivel.b === selecionada.b,
-    );
-    botaoLado.disabled =
-      !jogadaDaPecaSelecionada ||
-      !jogadaDaPecaSelecionada.lados.includes(lado.toUpperCase());
+    const alvo = buscarElementoPorId("alvo-" + lado);
+    alvo.hidden = !jogada?.lados.includes(lado.toUpperCase());
+    const rotulo = estado.mesa.length
+      ? "Jogar nesta ponta (" + estado[lado] + ", " + (lado === "esquerda" ? "início" : "fim") + " da corrente)"
+      : "Abrir a mesa";
+    alvo.setAttribute("aria-label", rotulo);
+    alvo.title = rotulo;
   }
+  if (dialogoGato.open && gatoEmEdicao && (
+    estado.vez !== estado.meuAssento || estado.rodada !== gatoEmEdicao.rodada ||
+    estado[gatoEmEdicao.lado] !== gatoEmEdicao.ponta ||
+    !jogada?.lados.includes(gatoEmEdicao.lado.toUpperCase())
+  )) dialogoGato.close();
+  buscarElementoPorId("mesa-vazia").hidden = estado.mesa.length > 0 || Boolean(jogada);
   buscarElementoPorId("eventos").replaceChildren(
     ...estado.eventos
       .slice(-15)
@@ -476,21 +555,47 @@ function desenhar() {
       }),
   );
 }
-for (const lado of ["esquerda", "direita"])
-  buscarElementoPorId(lado).onclick = async () => {
+const dialogoGato = buscarElementoPorId("orientar-gato");
+let gatoEmEdicao = null;
+dialogoGato.onclose = () => { gatoEmEdicao = null; };
+
+async function enviarPeca(pecaSelecionada, lado, peca = pecaSelecionada) {
+  const sucesso = await agir("JOGAR", { a: peca.a, b: peca.b, lado: lado.toUpperCase(), operacao: novoId() });
+  if (sucesso && selecionada === pecaSelecionada) {
+    selecionada = null;
+    desenhar();
+  }
+}
+
+function escolherOrientacao(peca, lado) {
+  gatoEmEdicao = { lado, ponta: estado[lado], rodada: estado.rodada };
+  buscarElementoPorId("opcoes-orientacao").replaceChildren(...[peca.a, peca.b].map((ponta) => {
+    const interno = ponta === peca.a ? peca.b : peca.a;
+    const orientada = lado === "esquerda" ? { a: ponta, b: interno } : { a: interno, b: ponta };
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "secundario opcao-orientacao";
+    const miniatura = criarElementoPeca(orientada);
+    miniatura.setAttribute("aria-hidden", "true");
+    botao.append(miniatura, "Deixar " + ponta + " na ponta");
+    botao.onclick = () => {
+      dialogoGato.close();
+      enviarPeca(peca, lado, orientada);
+    };
+    return botao;
+  }));
+  dialogoGato.showModal();
+}
+
+for (const lado of ["esquerda", "direita"]) {
+  buscarElementoPorId("alvo-" + lado).onclick = () => {
     if (!selecionada || ocupado) return;
-    const pecaSelecionada = selecionada;
-    const sucesso = await agir("JOGAR", {
-      a: pecaSelecionada.a,
-      b: pecaSelecionada.b,
-      lado: lado.toUpperCase(),
-      operacao: novoId(),
-    });
-    if (sucesso && selecionada === pecaSelecionada) {
-      selecionada = null;
-      desenhar();
-    }
+    const { a, b } = selecionada;
+    const gato = estado.resenha && estado.mesa.length > 0 && estado[lado] !== a && estado[lado] !== b;
+    if (gato && a !== b) escolherOrientacao(selecionada, lado);
+    else enviarPeca(selecionada, lado);
   };
+}
 if (sala && nome) agir("ENTRAR");
 let consultando = false;
 setInterval(async () => {

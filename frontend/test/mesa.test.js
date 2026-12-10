@@ -29,20 +29,26 @@ test("buchas ficam atravessadas nas retas e nas curvas para cima e para baixo", 
   }
 });
 
-test("a curva espera uma peça reta depois de uma bucha perto da borda", () => {
-  const pecasNaPonta = [comum, comum, comum, bucha, comum, comum];
-  const pecas = [...pecasNaPonta].reverse().concat(bucha, pecasNaPonta);
-  const centro = pecasNaPonta.length;
+test("uma bucha perto da borda antecipa a curva para a peça comum anterior", () => {
+  const direitas = [
+    { a: 1, b: 2 }, { a: 2, b: 4 }, { a: 4, b: 6 }, { a: 6, b: 3 },
+    { a: 3, b: 3 }, { a: 3, b: 5 }, { a: 5, b: 5 },
+  ];
+  const pecas = [...direitas].reverse().map(({ a, b }) => ({ a: b, b: a })).concat(bucha, direitas);
+  const centro = direitas.length;
   const posicoes = disporPecas(pecas, centro);
 
   for (const lado of [-1, 1]) {
-    const buchaNaReta = posicoes[centro + 4 * lado];
-    const retaDepoisDaBucha = posicoes[centro + 5 * lado];
-    const curva = posicoes[centro + 6 * lado];
-    assert.equal(buchaNaReta.angulo, 90);
-    assert.equal(retaDepoisDaBucha.y, buchaNaReta.y);
-    assert.equal(retaDepoisDaBucha.angulo, 0);
-    assert.equal(Math.sign(curva.y - retaDepoisDaBucha.y), lado);
-    assert.equal(curva.angulo, 90);
+    const senaDeTerno = posicoes[centro + 4 * lado];
+    const buchaDeTerno = posicoes[centro + 5 * lado];
+    const ternoDeQuina = posicoes[centro + 6 * lado];
+    const buchaDeQuina = posicoes[centro + 7 * lado];
+
+    assert.equal(senaDeTerno.angulo, 90);
+    assert.equal(buchaDeTerno.angulo, 0);
+    assert.equal(ternoDeQuina.angulo, 90);
+    assert.equal(buchaDeQuina.angulo, 0);
+    assert.equal(buchaDeQuina.x, senaDeTerno.x);
+    assert.equal(Math.sign(buchaDeQuina.y - buchaDeTerno.y), lado);
   }
 });

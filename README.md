@@ -96,14 +96,32 @@ npm start
 
 Abra o link disponibilizado no terminal da sua escolha no navegador.
 
+### Compilação isolada no PowerShell
+
+Se o Java informar que JogoGrpc, Pedido ou PulsoPedido estão ausentes mesmo após gerar o Protobuf, use o perfil terminal. Ele grava os arquivos gerados e compilados em backend/target-terminal. Use o mesmo perfil nos três comandos do backend:
+
+~~~powershell
+mvn -Pterminal clean package
+mvn -Pterminal exec:java '-Dexec.args=reserva 50052 localhost:50051'
+mvn -Pterminal exec:java '-Dexec.args=principal 50051 localhost:50052'
+~~~
+
+Inicie cada servidor em um terminal separado depois que a compilação terminar. Para o frontend, use npm start normalmente.
+
 ## Como jogar
 
-1. Na tela inicial, selecione **Duplas**, **Solo**, **Duelo** ou **Trio**. No solo, escolha duplas, duelo ou trio. Use **Ver regras** para consultar o resumo do modo escolhido.
+1. Informe seu nome na tela de entrada. Depois, selecione **Duplas**, **Solo**, **Duelo** ou **Trio**. No solo, escolha duplas, duelo ou trio. Use **Ver regras** para consultar o resumo do modo escolhido.
 2. No duelo e no trio, marque **Jogar com cava** para que cada pessoa receba sete peças e possa comprar uma única peça no próprio turno quando estiver sem encaixe. Se a peça comprada não encaixar, a vez passa automaticamente. Sem cava, o duelo usa 14 peças por pessoa e o trio usa nove por pessoa, com uma peça fora da rodada.
-3. Digite seu nome e comece uma partida solo ou crie uma sala para compartilhar por código ou link. Nas salas multiplayer, cada pessoa deve clicar em **Estou pronto**.
-4. Selecione uma peça e a ponta em que deseja jogá-la. Todos os formatos seguem a mesma pontuação. Batida comum vale um ponto, buchada e lasquinê valem dois, e preso e jogo fechado valem três. Quem chega a três pontos vence na hora. A partida segue pelo número de rodadas necessário até que alguém alcance essa pontuação.
+3. Comece uma partida solo, crie uma sala para compartilhar ou informe o código de uma sala existente. Nas salas multiplayer, cada pessoa deve clicar em **Estou pronto**.
+4. Selecione uma peça e clique em uma das posições destacadas na mesa. Todos os formatos seguem a mesma pontuação. Batida comum vale um ponto, buchada e lasquinê valem dois, e preso e jogo fechado valem três. Quem chega a três pontos vence na hora. A partida segue pelo número de rodadas necessário até que alguém alcance essa pontuação.
 5. Você tem dois minutos por turno. Depois do prazo, o jogo escolhe uma peça válida ao acaso. As máquinas esperam cinco segundos.
 6. Ao terminar, use **Jogar de novo**. No solo a revanche começa na hora. Online, ela começa na mesma sala quando todos confirmam.
+
+## Modo Resenha
+
+A Resenha é exclusiva para salas online e pode ser jogada em duplas, duelo ou trio. Duelo e trio podem usar cava. Não há limite de buchas por mão. Quem tem [6|6] abre a primeira rodada com essa peça. Cada jogador pode passar voluntariamente até duas vezes por rodada, mesmo se tiver encaixe.
+
+Você pode jogar até dois gatos por rodada. Ao colocar uma peça sem encaixe, escolha qual metade fica na ponta. Se você não tiver encaixe, gato, compra ou passe disponíveis, o jogo passa a vez automaticamente. Os demais jogadores podem denunciar essa jogada até que outra peça seja colocada. Se a denúncia for confirmada, a peça volta para a mão e o autor assiste à próxima rodada sem jogar. Quando a jogada encerra a rodada, o jogo mantém a denúncia aberta por oito segundos antes de registrar o resultado.
 
 ## Como testar o jogo
 

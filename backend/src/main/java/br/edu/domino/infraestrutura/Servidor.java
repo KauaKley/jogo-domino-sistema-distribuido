@@ -106,12 +106,14 @@ public class Servidor {
         String operacao = pedido.getOperacao();
         return switch (pedido.getAcao()) {
             case "CRIAR" -> new Comando.Criar(jogador, pedido.getNome(), modo(pedido.getModo()),
-                    pedido.getComCava(), pedido.getSolo());
+                    pedido.getComCava(), pedido.getSolo(), pedido.getResenha());
             case "ENTRAR" -> new Comando.Entrar(sala, jogador, pedido.getNome());
             case "ESTADO" -> new Comando.Simples(sala, jogador, Comando.Acao.ESTADO);
             case "SAIR" -> new Comando.Simples(sala, jogador, Comando.Acao.SAIR);
             case "PRONTO" -> new Comando.Simples(sala, jogador, Comando.Acao.PRONTO);
             case "REVANCHE" -> new Comando.Revanche(sala, jogador, operacao);
+            case "DENUNCIAR" -> new Comando.Denunciar(sala, jogador, operacao);
+            case "PASSAR" -> new Comando.Passar(sala, jogador, operacao);
             case "COMPRAR" -> new Comando.Comprar(sala, jogador, operacao);
             case "JOGAR" -> new Comando.Jogar(sala, jogador, operacao, new Peca(pedido.getA(), pedido.getB()),
                     lado(pedido.getLado()));

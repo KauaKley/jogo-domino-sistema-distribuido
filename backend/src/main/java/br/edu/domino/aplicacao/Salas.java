@@ -25,13 +25,15 @@ final class Salas {
 
     Criacao criar(Estado estado, Comando.Criar comando) {
         validarIdentidade(comando.jogador(), comando.nome());
+        if (comando.resenha() && comando.solo())
+            throw new AcaoInvalida("Resenha só está disponível em salas online");
         if (comando.comCava() && comando.modo() == Modo.DUPLAS)
             throw new AcaoInvalida("Cava disponível no duelo e no trio");
         String codigo;
         do {
             codigo = UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
         } while (estado.salas.containsKey(codigo));
-        Sala sala = new Sala(codigo, comando.modo(), comando.comCava(), comando.solo());
+        Sala sala = new Sala(codigo, comando.modo(), comando.comCava(), comando.solo(), comando.resenha());
         String entrada = entrar(sala, comando.jogador(), comando.nome());
         estado.salas.put(codigo, sala);
         if (!sala.solo())

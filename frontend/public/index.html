@@ -8,14 +8,29 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main>
-      <header class="marca">
+    <div id="fundo-dominos" class="fundo-dominos" aria-hidden="true"></div>
+    <main id="aplicativo" data-tela="nome">
+      <header id="marca" class="marca">
         <div id="marca-icone" class="marca-icone" aria-hidden="true"></div>
         <h1>Mesa de Dominó</h1>
       </header>
-      <section id="acesso" class="inicio">
+      <section id="identificacao" class="identificacao" aria-labelledby="titulo-identificacao">
+        <form id="form-nome" class="painel">
+          <h2 id="titulo-identificacao">Como podemos chamar você?</h2>
+          <label class="campo" for="nome">Seu nome</label>
+          <input id="nome" maxlength="32" autocomplete="nickname" placeholder="Seu nome ou apelido" required />
+          <button type="submit">Continuar</button>
+        </form>
+      </section>
+      <section id="acesso" class="inicio" aria-labelledby="titulo-acesso" hidden>
         <div class="painel configuracao">
-          <h2>Escolha como jogar</h2>
+          <div class="cabecalho-configuracao">
+            <h2 id="titulo-acesso" tabindex="-1">Escolha como jogar</h2>
+            <div class="perfil">
+              <strong id="nome-ativo"></strong>
+              <button type="button" id="editar-nome" class="secundario">Alterar nome</button>
+            </div>
+          </div>
           <fieldset class="modos">
             <legend class="so-leitor">Modo de jogo</legend>
             <label class="modo">
@@ -34,6 +49,10 @@
               <input type="radio" name="modo" value="TRIO" />
               <span><strong>Trio</strong><small>3 pessoas · todos contra todos</small></span>
             </label>
+            <label class="modo">
+              <input type="radio" name="modo" value="RESENHA" />
+              <span><strong>Resenha</strong><small>Online · passes e denúncias de gato</small></span>
+            </label>
           </fieldset>
           <fieldset id="formatos-solo" class="modos formatos-solo" hidden>
             <legend>Formato do solo</legend>
@@ -50,26 +69,38 @@
               <span><strong>Trio</strong><small>Você e duas máquinas, todos contra todos</small></span>
             </label>
           </fieldset>
+          <fieldset id="formatos-resenha" class="modos formatos-solo" hidden>
+            <legend>Formato da Resenha</legend>
+            <label class="modo">
+              <input type="radio" name="formato-resenha" value="DUPLAS" checked />
+              <span><strong>Duplas</strong><small>4 pessoas · 2 contra 2</small></span>
+            </label>
+            <label class="modo">
+              <input type="radio" name="formato-resenha" value="DUELO" />
+              <span><strong>Duelo</strong><small>2 pessoas · 1 contra 1</small></span>
+            </label>
+            <label class="modo">
+              <input type="radio" name="formato-resenha" value="TRIO" />
+              <span><strong>Trio</strong><small>3 pessoas · todos contra todos</small></span>
+            </label>
+          </fieldset>
           <label id="opcao-cava" class="opcao-cava" hidden>
             <input id="com-cava" type="checkbox" /> Jogar com cava
           </label>
-          <form id="form-criar">
-            <label class="campo" for="nome">Seu nome</label>
-            <input id="nome" maxlength="32" autocomplete="nickname" placeholder="Como vamos chamar você?" required />
-            <div class="acoes">
-              <button id="criar" type="submit">Criar sala</button>
+          <div class="entrada-salas">
+            <div class="acoes-criacao">
+              <button id="criar" type="button">Criar sala</button>
               <button id="regras-inicio" type="button" class="secundario">Ver regras</button>
             </div>
-          </form>
+            <form id="form-entrar" class="convite" aria-label="Entrar em uma sala existente">
+              <label class="campo" for="codigo">Código da sala</label>
+              <div class="acao-convite">
+                <input id="codigo" maxlength="6" placeholder="Ex.: AB12CD" autocapitalize="characters" spellcheck="false" required />
+                <button id="entrar" type="submit" class="secundario">Entrar na sala</button>
+              </div>
+            </form>
+          </div>
         </div>
-        <aside class="painel convite">
-          <h2>Já tem um convite?</h2>
-          <form id="form-entrar">
-            <label class="campo" for="codigo">Código da sala</label>
-            <input id="codigo" maxlength="6" placeholder="Ex.: AB12CD" required />
-            <button id="entrar" type="submit" class="secundario">Entrar na sala</button>
-          </form>
-        </aside>
       </section>
       <section id="partida" hidden>
         <header class="topo">
@@ -89,7 +120,11 @@
             <div id="jogadores" class="jogadores" aria-label="Jogadores"></div>
             <div class="mesa-fisica">
               <div class="feltro">
-                <div id="mesa" class="mesa" aria-label="Peças na mesa"></div>
+                <div id="mesa" class="mesa">
+                  <div id="pecas-mesa" aria-label="Peças na mesa"></div>
+                  <button id="alvo-esquerda" class="alvo-mesa" type="button" aria-label="Jogar nesta ponta da mesa" hidden>+</button>
+                  <button id="alvo-direita" class="alvo-mesa" type="button" aria-label="Jogar nesta ponta da mesa" hidden>+</button>
+                </div>
                 <p id="mesa-vazia">Mesa vazia</p>
               </div>
             </div>
@@ -122,10 +157,11 @@
             </section>
             <h3 id="nome-jogador"></h3>
             <div id="mao" class="mao" aria-label="Suas peças"></div>
+            <p id="gatos-restantes" class="gatos-restantes" hidden></p>
             <div class="acoes">
-              <button id="esquerda">Jogar à esquerda</button>
-              <button id="direita">Jogar à direita</button>
               <button id="comprar">Comprar peça</button>
+              <button id="passar" class="secundario" hidden>Passar</button>
+              <button id="denunciar" class="secundario" hidden>Denunciar gato</button>
               <button id="pronto">Estou pronto</button>
             </div>
             <details class="historico">
@@ -137,6 +173,12 @@
       </section>
       <p id="aviso" role="status"></p>
     </main>
+    <dialog id="orientar-gato" aria-labelledby="titulo-orientacao" aria-describedby="descricao-orientacao">
+      <h2 id="titulo-orientacao">Qual número fica na ponta?</h2>
+      <p id="descricao-orientacao">O outro lado da peça fica encostado na corrente.</p>
+      <div id="opcoes-orientacao" class="acoes"></div>
+      <form method="dialog" class="acoes"><button class="secundario">Cancelar</button></form>
+    </dialog>
     <dialog id="regras" aria-labelledby="titulo-regras">
       <h2 id="titulo-regras"></h2>
       <ul id="lista-regras"></ul>

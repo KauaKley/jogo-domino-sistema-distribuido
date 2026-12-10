@@ -13,6 +13,7 @@ public final class Sala {
     List<Jogador> jogadores = new ArrayList<>();
     Modo modo = Modo.DUPLAS;
     boolean comCava, solo;
+    Resenha resenha;
     List<Peca> cava = new ArrayList<>();
     List<Peca> mesa = new ArrayList<>();
     List<String> eventos = new ArrayList<>();
@@ -29,17 +30,45 @@ public final class Sala {
     Sala() {
     }
 
-    public Sala(String id, Modo modo, boolean comCava, boolean solo) {
+    public Sala(String id, Modo modo, boolean comCava, boolean solo, boolean resenha) {
         this.id = id;
         this.modo = modo;
         this.comCava = comCava;
         this.solo = solo;
+        if (resenha) this.resenha = new Resenha();
     }
 
     public String id() { return id; }
     public Fase fase() { return fase; }
     public Modo modo() { return modo; }
     public boolean solo() { return solo; }
+    public boolean resenha() { return resenha != null; }
+
+    public boolean suspenso(Jogador jogador) {
+        return resenha() && resenha.suspenso(jogador, rodada);
+    }
+
+    public int passesRestantes(Jogador jogador) {
+        return resenha() && jogador != null ? resenha.passesRestantes(jogador) : 0;
+    }
+
+    public int gatosRestantes(Jogador jogador) {
+        return resenha() && jogador != null ? resenha.gatosRestantes(jogador) : 0;
+    }
+
+    public boolean aguardandoDenuncia() {
+        return resenha() && resenha.revisao != null;
+    }
+
+    public boolean podeDenunciar(Jogador jogador) {
+        return resenha() && fase == Fase.JOGANDO && jogador != null
+                && resenha.ultimaJogada != null && jogador.assento != resenha.ultimaJogada.assento();
+    }
+
+    public String jogadaDenunciavel(Jogador jogador) {
+        return podeDenunciar(jogador) ? resenha.ultimaJogada.id() : null;
+    }
+
     public boolean comCava() { return comCava; }
     public int cavaRestante() { return cava.size(); }
     public int rodada() { return rodada; }

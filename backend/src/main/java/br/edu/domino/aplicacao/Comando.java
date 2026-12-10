@@ -7,7 +7,10 @@ import br.edu.domino.dominio.Peca;
 public sealed interface Comando {
     String jogador();
 
-    record Criar(String jogador, String nome, Modo modo, boolean comCava, boolean solo) implements Comando {
+    record Criar(String jogador, String nome, Modo modo, boolean comCava, boolean solo, boolean resenha) implements Comando {
+        public Criar(String jogador, String nome, Modo modo, boolean comCava, boolean solo) {
+            this(jogador, nome, modo, comCava, solo, false);
+        }
     }
 
     sealed interface NaSala extends Comando {
@@ -27,8 +30,14 @@ public sealed interface Comando {
     record Revanche(String sala, String jogador, String partida) implements NaSala {
     }
 
+    record Denunciar(String sala, String jogador, String jogada) implements NaSala {
+    }
+
     sealed interface Operacao extends NaSala {
         String identificador();
+    }
+
+    record Passar(String sala, String jogador, String identificador) implements Operacao {
     }
 
     record Comprar(String sala, String jogador, String identificador) implements Operacao {
