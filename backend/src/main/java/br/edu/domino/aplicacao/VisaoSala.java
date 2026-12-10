@@ -16,7 +16,7 @@ public record VisaoSala(
         int vencedor, String resultado, List<String> eventos, List<JogadorVisivel> jogadores,
         int meuAssento, List<JogadaPossivel> possibilidades, boolean podeComprar,
         Boolean revancheDisponivel, Boolean revancheConfirmada, Integer confirmadosRevanche,
-        boolean podePassar, int passesRestantes, int gatosRestantes, boolean aguardandoDenuncia, String jogadaDenunciavel) {
+        boolean podePassar, int passesRestantes, int gatosRestantes, boolean aguardandoDenuncia, String jogadaDenunciavel, Peca aberturaObrigatoria) {
 
     static VisaoSala paraJogador(Sala sala, String id, Partida regras, long agora) {
         List<JogadorVisivel> jogadores = sala.jogadores().stream()
@@ -42,7 +42,8 @@ public record VisaoSala(
                 finalizada ? sala.confirmouRevanche(id) : null,
                 finalizada ? sala.confirmadosRevanche() : null,
                 eu != null && regras.podePassar(sala, eu), sala.passesRestantes(eu), sala.gatosRestantes(eu),
-                sala.aguardandoDenuncia(), sala.jogadaDenunciavel(eu));
+                sala.aguardandoDenuncia(), sala.jogadaDenunciavel(eu),
+                minhaVez ? regras.pecaObrigatoriaNaAbertura(sala) : null);
     }
 
     public record JogadorVisivel(String nome, int assento, boolean pronto, int quantidade,

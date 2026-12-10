@@ -38,7 +38,7 @@ public final class Partida {
         boolean encaixa = ladosComEncaixe(sala, peca).contains(ponta);
         if (!encaixa) {
             if (abertura)
-                throw new AcaoInvalida("A primeira peça deve ser " + pecaDeAbertura(sala.resenha()));
+                throw new AcaoInvalida("A primeira peça deve ser " + pecaObrigatoriaNaAbertura(sala));
             if (!sala.resenha())
                 throw new AcaoInvalida(ponta == Lado.ESQUERDA
                         ? "Peça não encaixa na esquerda" : "Peça não encaixa na direita");
@@ -105,7 +105,7 @@ public final class Partida {
     public boolean podePassar(Sala sala, Jogador jogador) {
         return sala.resenha() && sala.fase == Fase.JOGANDO && !sala.aguardandoDenuncia()
                 && sala.vez == jogador.assento && !sala.suspenso(jogador) && sala.passesRestantes(jogador) > 0
-                && (!aberturaObrigatoria(sala) || jogavel(sala, jogador));
+                && (!aberturaObrigatoria(sala) || (sala.rodada == 1 && jogavel(sala, jogador)));
     }
 
     public void passar(Sala sala, Jogador jogador) {
@@ -204,10 +204,10 @@ public final class Partida {
         sala.inicioPausa = 0;
         sala.eventos.clear();
         sala.fase = Fase.JOGANDO;
-        novaRodada(sala, -1);
+        novaRodada(sala, -1, false);
     }
 
-    private void novaRodada(Sala sala, int abridor) {
+    private void novaRodada(Sala sala, int abridor, boolean houveVencedor) {
         sala.rodada++;
         List<Jogador> ativos = jogadoresAtivos(sala);
         if (ativos.isEmpty()) {
@@ -245,6 +245,8 @@ public final class Partida {
             sala.vez = sala.jogadores.stream().filter(jogador -> jogador.mao.contains(pecaDeAbertura(sala.resenha())))
                     .findFirst().orElseThrow().assento;
         }
+        if (sala.resenha() && houveVencedor)
+            sala.resenha.definirAbertura(sala.porAssento(sala.vez));
         marcarPrazo(sala);
         sala.evento("Rodada " + sala.rodada + " iniciada. " + sala.porAssento(sala.vez).nome + " começa");
     }
@@ -255,7 +257,15 @@ public final class Partida {
     }
 
     private boolean aberturaObrigatoria(Sala sala) {
-        return sala.mesa.isEmpty() && sala.rodada == 1;
+        return sala.mesa.isEmpty() && pecaObrigatoriaNaAbertura(sala) != null;
+    }
+
+    public Peca pecaObrigatoriaNaAbertura(Sala sala) {
+        if (!sala.mesa.isEmpty())
+            return null;
+        if (sala.rodada == 1)
+            return pecaDeAbertura(sala.resenha());
+        return sala.resenha() ? sala.resenha.buchaDeAbertura : null;
     }
 
     private boolean distribuicaoValida(List<Peca> baralho, int lugares, int total, boolean primeiraRodada, boolean resenha) {
@@ -282,7 +292,8 @@ public final class Partida {
 
     private List<Lado> ladosComEncaixe(Sala sala, Peca peca) {
         if (sala.mesa.isEmpty()) {
-            boolean aberturaValida = !aberturaObrigatoria(sala) || peca.equals(pecaDeAbertura(sala.resenha()));
+            Peca obrigatoria = pecaObrigatoriaNaAbertura(sala);
+            boolean aberturaValida = obrigatoria == null || peca.equals(obrigatoria);
             return aberturaValida ? List.of(Lado.DIREITA) : List.of();
         }
         List<Lado> lados = new ArrayList<>(2);
@@ -402,7 +413,7 @@ public final class Partida {
         } else {
             sala.evento("Rodada empatada: " + motivo);
         }
-        novaRodada(sala, abridor);
+        novaRodada(sala, abridor, vencedor != null);
     }
 
     private int somaDaMao(Jogador jogador) {

@@ -125,6 +125,7 @@ function mostrarRegras(modo, cava, solo, resenha) {
   );
   if (resenha) regras.push(
     "Só online. A mão pode ter quantas buchas o sorteio entregar.",
+    "Da segunda rodada em diante, quem venceu a anterior abre com a maior bucha da nova mão. Sem bucha, pode abrir com qualquer peça.",
     "Você pode passar até duas vezes por rodada, mesmo tendo uma peça que encaixa.",
     "Você pode fazer até dois gatos por rodada. Ao colar uma peça sem encaixe, escolha qual metade fica na ponta. Qualquer outro jogador pode denunciar antes da peça seguinte.",
     "Se não houver encaixe, gato disponível, passe voluntário nem compra na cava, a vez passa automaticamente.",
@@ -511,7 +512,11 @@ function desenhar() {
             : estado.podeComprar && !estado.resenha
               ? "Sua vez. Compre uma peça da cava."
               : estado.vez === estado.meuAssento
-                ? (selecionada ? "Escolha uma posição marcada na mesa." : "Sua vez. Escolha uma peça.")
+                ? selecionada
+                  ? "Escolha uma posição marcada na mesa."
+                  : estado.resenha && estado.aberturaObrigatoria
+                    ? "Sua vez. Abra com [" + estado.aberturaObrigatoria.a + "|" + estado.aberturaObrigatoria.b + "]."
+                    : "Sua vez. Escolha uma peça."
                 : "Vez de " + jogadorDaVez?.nome;
   atualizarContagem();
   const indicadorVez = buscarElementoPorId("vez");

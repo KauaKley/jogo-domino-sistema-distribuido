@@ -3,6 +3,7 @@ package br.edu.domino.dominio;
 import br.edu.domino.aplicacao.Comando;
 import br.edu.domino.aplicacao.Motor;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -211,6 +212,54 @@ class ResenhaTest {
         assertEquals(Fase.FINALIZADA, sala.fase);
         assertEquals(3, sala.pontos[segundo.assento]);
         assertTrue(sala.resultado.startsWith("JOGO FECHADO"));
+    }
+
+    @Test
+    void vencedorAbreAProximaRodadaComAMaiorBuchaDaNovaMao() {
+        for (Modo modo : Modo.values()) {
+            Sala sala = iniciar(modo);
+            Jogador vencedor = sala.porAssento(sala.vez);
+            sala.mesa.add(new Peca(6, 6));
+            sala.esquerda = sala.direita = 6;
+            vencedor.mao = new ArrayList<>(List.of(new Peca(3, 6)));
+            assertTrue(motor.executar(new Comando.Jogar(sala.id, vencedor.id, "batida",
+                    new Peca(3, 6), Lado.DIREITA)).ok());
+            agora = sala.prazoTurno;
+            assertTrue(motor.processarTurnosAutomaticos());
+            assertEquals(2, sala.rodada);
+            assertEquals(vencedor.assento, sala.vez);
+
+            Peca esperada = vencedor.mao.stream().filter(Peca::bucha)
+                    .max(Comparator.comparingInt(Peca::a)).orElse(null);
+            var visao = motor.executar(new Comando.Simples(sala.id, vencedor.id, Comando.Acao.ESTADO)).estado();
+            assertEquals(esperada, visao.aberturaObrigatoria());
+            assertEquals(esperada == null ? vencedor.mao.size() : 1, visao.possibilidades().size());
+        }
+    }
+
+    @Test
+    void segundoAbridorEscolheQuinaSeNaoTemSenaESemBuchaPodeAbrirLivremente() {
+        Sala sala = iniciar(Modo.DUELO);
+        Jogador abridor = sala.porAssento(sala.vez);
+        sala.rodada = 2;
+        Peca quina = new Peca(5, 5);
+        Peca quadra = new Peca(4, 4);
+        Peca comum = new Peca(1, 6);
+        abridor.mao = new ArrayList<>(List.of(quadra, comum, quina));
+        sala.resenha.definirAbertura(abridor);
+        assertFalse(motor.executar(new Comando.Jogar(sala.id, abridor.id, "quadra", quadra, Lado.DIREITA)).ok());
+        assertFalse(motor.executar(new Comando.Jogar(sala.id, abridor.id, "comum", comum, Lado.DIREITA)).ok());
+        assertFalse(motor.executar(new Comando.Passar(sala.id, abridor.id, "passe")).ok());
+        agora = sala.prazoTurno;
+        assertTrue(motor.processarTurnosAutomaticos());
+        assertEquals(List.of(quina), sala.mesa);
+
+        sala.mesa.clear();
+        sala.vez = abridor.assento;
+        abridor.mao = new ArrayList<>(List.of(comum, new Peca(2, 3)));
+        sala.resenha.definirAbertura(abridor);
+        assertTrue(motor.executar(new Comando.Jogar(sala.id, abridor.id, "abertura-livre", comum, Lado.DIREITA)).ok());
+        assertEquals(List.of(comum), sala.mesa);
     }
 
     private void prepararGato(Sala sala, Jogador autor) {

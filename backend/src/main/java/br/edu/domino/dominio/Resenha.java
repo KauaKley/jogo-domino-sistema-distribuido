@@ -1,5 +1,6 @@
 package br.edu.domino.dominio;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -10,6 +11,7 @@ final class Resenha {
     private final Map<Integer, Integer> gatos = new HashMap<>();
     private final Map<Integer, Integer> passes = new HashMap<>();
     private final Map<Integer, Integer> suspensoes = new HashMap<>();
+    Peca buchaDeAbertura;
     UltimaJogada ultimaJogada;
     Revisao revisao;
 
@@ -26,8 +28,16 @@ final class Resenha {
         passes.clear();
         gatos.clear();
         suspensoes.values().removeIf(suspensao -> suspensao < rodada);
+        buchaDeAbertura = null;
         ultimaJogada = null;
         revisao = null;
+    }
+
+    void definirAbertura(Jogador abridor) {
+        buchaDeAbertura = abridor.mao.stream()
+                .filter(Peca::bucha)
+                .max(Comparator.comparingInt(Peca::a))
+                .orElse(null);
     }
 
     int passesRestantes(Jogador jogador) {
