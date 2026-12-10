@@ -121,7 +121,7 @@ Inicie cada servidor em um terminal separado depois que a compilação terminar.
 
 A Resenha é exclusiva para salas online e pode ser jogada em duplas, duelo ou trio. Duelo e trio podem usar cava. Não há limite de buchas por mão. Quem tem [6|6] abre a primeira rodada com essa peça. Cada jogador pode passar voluntariamente até duas vezes por rodada, mesmo se tiver encaixe.
 
-Você pode jogar até dois gatos por rodada. Ao colocar uma peça sem encaixe, escolha qual metade fica na ponta. Se você não tiver encaixe, gato, compra ou passe disponíveis, o jogo passa a vez automaticamente. Os demais jogadores podem denunciar essa jogada até que outra peça seja colocada. Se a denúncia for confirmada, a peça volta para a mão e o autor assiste à próxima rodada sem jogar. Quando a jogada encerra a rodada, o jogo mantém a denúncia aberta por oito segundos antes de registrar o resultado.
+Você pode jogar até dois gatos por rodada. Ao colocar uma peça sem encaixe, escolha qual metade fica na ponta. Se você não tiver encaixe, gato, compra ou passe disponíveis, o jogo passa a vez automaticamente. A mesa só fecha quando nenhum jogador ativo tem uma dessas opções. Os demais jogadores podem denunciar essa jogada até que outra peça seja colocada. Se a denúncia for confirmada, a peça volta para a mão e o autor assiste à próxima rodada sem jogar. Quando a jogada encerra a rodada, o jogo mantém a denúncia aberta por oito segundos antes de registrar o resultado.
 
 ## Como testar o jogo
 

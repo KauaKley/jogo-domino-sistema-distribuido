@@ -65,7 +65,6 @@ public final class Partida {
         if (sala.resenha()) {
             sala.resenha.ultimaJogada = new Resenha.UltimaJogada(UUID.randomUUID().toString(),
                     jogador.assento, peca, ponta, antigaEsq, antigaDir, !encaixa);
-            sala.resenha.passesConsecutivos = 0;
         }
         if (jogador.mao.isEmpty()) {
             String tipo;
@@ -90,8 +89,7 @@ public final class Partida {
                 concluirRodada(sala, jogador, pontos, tipo, jogador.assento);
             }
         } else {
-            avancar(sala, jogador.assento);
-            resolverTurnosSemAcao(sala);
+            avancarEResolver(sala, jogador.assento);
         }
     }
 
@@ -116,44 +114,37 @@ public final class Partida {
             throw new AcaoInvalida("Passe voluntário indisponível");
         sala.resenha.registrarPasse(jogador);
         sala.evento(jogador.nome + " passou a vez");
-        avancarAposPasse(sala, jogador.assento);
+        avancarEResolver(sala, jogador.assento);
     }
 
-    private void avancarAposPasse(Sala sala, int assento) {
+    private void avancarEResolver(Sala sala, int assento) {
         avancar(sala, assento);
-        if (!sala.resenha() || registrarPasseDaMesa(sala, assento))
-            return;
         resolverTurnosSemAcao(sala);
-    }
-
-    private boolean registrarPasseDaMesa(Sala sala, int assento) {
-        if (sala.mesa.isEmpty())
-            return false;
-        int ativos = jogadoresAtivos(sala).size();
-        if (ativos == 1 || ++sala.resenha.passesConsecutivos < ativos)
-            return false;
-        if (sala.resenha.ultimaJogada != null)
-            abrirRevisao(sala, new Resenha.Revisao(assento, 0, null));
-        else
-            fechada(sala, assento);
-        return true;
     }
 
     private void resolverTurnosSemAcao(Sala sala) {
         if (!sala.resenha() || sala.aguardandoDenuncia())
             return;
-        Jogador jogador = sala.porAssento(sala.vez);
-        while (!jogavel(sala, jogador) && !podeFazerGato(sala, jogador)
-                && !podeComprar(sala, jogador) && !podePassar(sala, jogador)) {
+
+        int ativos = jogadoresAtivos(sala).size();
+        for (int verificados = 0; verificados < ativos; verificados++) {
+            Jogador jogador = sala.porAssento(sala.vez);
+            if (jogavel(sala, jogador) || podeFazerGato(sala, jogador)
+                    || podeComprar(sala, jogador) || podePassar(sala, jogador))
+                return;
             sala.evento(jogador.nome + " passou automaticamente por falta de jogada");
-            if (jogadoresAtivos(sala).size() == 1) {
+            if (ativos == 1) {
                 concluirRodada(sala, null, 0, "Sem jogadas disponíveis", jogador.assento);
                 return;
             }
-            avancar(sala, jogador.assento);
-            if (registrarPasseDaMesa(sala, jogador.assento))
+            if (verificados == ativos - 1) {
+                if (sala.resenha.ultimaJogada != null)
+                    abrirRevisao(sala, new Resenha.Revisao(jogador.assento, 0, null));
+                else
+                    fechada(sala, jogador.assento);
                 return;
-            jogador = sala.porAssento(sala.vez);
+            }
+            avancar(sala, jogador.assento);
         }
     }
 
@@ -183,7 +174,6 @@ public final class Partida {
         sala.resenha.suspender(denunciado, sala.rodada + 1);
         sala.resenha.ultimaJogada = null;
         sala.resenha.revisao = null;
-        sala.resenha.passesConsecutivos = 0;
         marcarPrazo(sala);
         sala.evento(jogador.nome + " denunciou o gato de " + denunciado.nome
                 + ". A peça voltou para a mão. " + denunciado.nome + " fica fora da próxima rodada.");
@@ -322,7 +312,7 @@ public final class Partida {
         if (!ladosComEncaixe(sala, comprada).isEmpty())
             return true;
         sala.evento(jogador.nome + " comprou sem encaixe e passou a vez");
-        avancarAposPasse(sala, jogador.assento);
+        avancarEResolver(sala, jogador.assento);
         return false;
     }
 
@@ -386,7 +376,7 @@ public final class Partida {
                 .filter(peca -> !ladosComEncaixe(sala, peca).isEmpty()).toList();
         if (candidatas.isEmpty() && sala.resenha()) {
             sala.evento(jogador.nome + " passou automaticamente por falta de encaixe");
-            avancarAposPasse(sala, jogador.assento);
+            avancarEResolver(sala, jogador.assento);
             return true;
         }
         Peca peca = jogador.bot

@@ -178,6 +178,41 @@ class ResenhaTest {
         assertTrue(sala.eventos.stream().anyMatch(evento -> evento.contains(autor.nome + " passou automaticamente")));
     }
 
+    @Test
+    void mesaSoFechaQuandoTodosEsgotamPassesEGatosESeguemSemEncaixe() {
+        Sala sala = iniciar(Modo.DUELO);
+        Jogador primeiro = sala.porAssento(0);
+        Jogador segundo = sala.porAssento(1);
+        prepararGato(sala, primeiro);
+        primeiro.mao = new ArrayList<>(List.of(new Peca(2, 3), new Peca(2, 4), new Peca(6, 6)));
+        segundo.mao = new ArrayList<>(List.of(new Peca(4, 5), new Peca(3, 5), new Peca(0, 0)));
+
+        for (int passe = 1; passe <= 2; passe++) {
+            for (Jogador jogador : List.of(primeiro, segundo)) {
+                assertTrue(motor.executar(new Comando.Passar(sala.id, jogador.id, "passe" + passe)).ok());
+                assertFalse(sala.aguardandoDenuncia());
+                assertEquals(Fase.JOGANDO, sala.fase);
+                assertEquals(1, sala.rodada);
+            }
+        }
+
+        List<Peca> gatos = List.of(new Peca(2, 3), new Peca(4, 5), new Peca(2, 4), new Peca(3, 5));
+        for (int i = 0; i < gatos.size(); i++) {
+            Jogador jogador = i % 2 == 0 ? primeiro : segundo;
+            assertTrue(motor.executar(new Comando.Jogar(sala.id, jogador.id,
+                    "gato" + i, gatos.get(i), Lado.DIREITA)).ok());
+            assertEquals(i == gatos.size() - 1, sala.aguardandoDenuncia());
+        }
+
+        assertEquals(0, sala.gatosRestantes(primeiro));
+        assertEquals(0, sala.gatosRestantes(segundo));
+        agora = sala.prazoTurno;
+        assertTrue(motor.processarTurnosAutomaticos());
+        assertEquals(Fase.FINALIZADA, sala.fase);
+        assertEquals(3, sala.pontos[segundo.assento]);
+        assertTrue(sala.resultado.startsWith("JOGO FECHADO"));
+    }
+
     private void prepararGato(Sala sala, Jogador autor) {
         sala.vez = autor.assento;
         sala.mesa.add(new Peca(1, 1));

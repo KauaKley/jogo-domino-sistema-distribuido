@@ -10,7 +10,6 @@ final class Resenha {
     private final Map<Integer, Integer> gatos = new HashMap<>();
     private final Map<Integer, Integer> passes = new HashMap<>();
     private final Map<Integer, Integer> suspensoes = new HashMap<>();
-    int passesConsecutivos;
     UltimaJogada ultimaJogada;
     Revisao revisao;
 
@@ -27,7 +26,6 @@ final class Resenha {
         passes.clear();
         gatos.clear();
         suspensoes.values().removeIf(suspensao -> suspensao < rodada);
-        passesConsecutivos = 0;
         ultimaJogada = null;
         revisao = null;
     }

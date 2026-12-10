@@ -129,7 +129,7 @@ function mostrarRegras(modo, cava, solo, resenha) {
     "Você pode fazer até dois gatos por rodada. Ao colar uma peça sem encaixe, escolha qual metade fica na ponta. Qualquer outro jogador pode denunciar antes da peça seguinte.",
     "Se não houver encaixe, gato disponível, passe voluntário nem compra na cava, a vez passa automaticamente.",
     "Se a denúncia for confirmada, a peça volta para a mão e o jogador fica fora da próxima rodada.",
-    "Se a rodada for terminar, a denúncia fica aberta por oito segundos. Se todos os jogadores da rodada passarem em sequência, a mesa fecha.",
+    "A mesa só fecha quando nenhum jogador ativo pode encaixar uma peça, fazer gato, comprar ou passar voluntariamente. No fim da rodada, a denúncia fica aberta por oito segundos.",
     "Se o tempo acabar sem encaixe, o jogo compra quando houver cava disponível ou passa a vez automaticamente."
   );
   if (solo) regras.push("Cada máquina espera cinco segundos antes de jogar.");
