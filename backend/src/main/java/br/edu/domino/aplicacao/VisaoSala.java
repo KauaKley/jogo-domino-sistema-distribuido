@@ -20,11 +20,11 @@ public record VisaoSala(
 
     static VisaoSala paraJogador(Sala sala, String id, Partida regras, long agora) {
         List<JogadorVisivel> jogadores = sala.jogadores().stream()
-                .map(jogador -> JogadorVisivel.paraJogador(jogador, id, agora, sala.suspenso(jogador)))
+                .map(jogador -> JogadorVisivel.paraJogador(jogador, id, agora))
                 .toList();
         Jogador eu = sala.porId(id);
         boolean minhaVez = eu != null && sala.fase() == Fase.JOGANDO && sala.vez() == eu.assento()
-                && !sala.suspenso(eu) && !sala.aguardandoDenuncia();
+                && !sala.aguardandoDenuncia();
         List<JogadaPossivel> possibilidades = minhaVez
                 ? eu.mao().stream()
                         .map(peca -> new JogadaPossivel(peca.a(), peca.b(), regras.ladosPossiveis(sala, eu, peca)))
@@ -47,10 +47,10 @@ public record VisaoSala(
     }
 
     public record JogadorVisivel(String nome, int assento, boolean pronto, int quantidade,
-            boolean bot, boolean conectado, List<Peca> mao, boolean suspenso) {
-        private static JogadorVisivel paraJogador(Jogador jogador, String id, long agora, boolean suspenso) {
+            boolean bot, boolean conectado, List<Peca> mao) {
+        private static JogadorVisivel paraJogador(Jogador jogador, String id, long agora) {
             return new JogadorVisivel(jogador.nome(), jogador.assento(), jogador.pronto(), jogador.quantidadeDePecas(),
-                    jogador.bot(), jogador.conectado(agora), jogador.id().equals(id) ? jogador.mao() : null, suspenso);
+                    jogador.bot(), jogador.conectado(agora), jogador.id().equals(id) ? jogador.mao() : null);
         }
     }
 

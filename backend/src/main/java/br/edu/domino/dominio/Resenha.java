@@ -10,7 +10,6 @@ final class Resenha {
 
     private final Map<Integer, Integer> gatos = new HashMap<>();
     private final Map<Integer, Integer> passes = new HashMap<>();
-    private final Map<Integer, Integer> suspensoes = new HashMap<>();
     Peca buchaDeAbertura;
     UltimaJogada ultimaJogada;
     Revisao revisao;
@@ -24,10 +23,9 @@ final class Resenha {
         }
     }
 
-    void novaRodada(int rodada) {
+    void novaRodada() {
         passes.clear();
         gatos.clear();
-        suspensoes.values().removeIf(suspensao -> suspensao < rodada);
         buchaDeAbertura = null;
         ultimaJogada = null;
         revisao = null;
@@ -56,11 +54,4 @@ final class Resenha {
         passes.merge(jogador.assento, 1, Integer::sum);
     }
 
-    void suspender(Jogador jogador, int rodada) {
-        suspensoes.put(jogador.assento, rodada);
-    }
-
-    boolean suspenso(Jogador jogador, int rodada) {
-        return suspensoes.getOrDefault(jogador.assento, -1) == rodada;
-    }
 }

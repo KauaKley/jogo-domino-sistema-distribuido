@@ -44,10 +44,6 @@ public final class Sala {
     public boolean solo() { return solo; }
     public boolean resenha() { return resenha != null; }
 
-    public boolean suspenso(Jogador jogador) {
-        return resenha() && resenha.suspenso(jogador, rodada);
-    }
-
     public int passesRestantes(Jogador jogador) {
         return resenha() && jogador != null ? resenha.passesRestantes(jogador) : 0;
     }

@@ -56,7 +56,7 @@ class ResenhaTest {
     }
 
     @Test
-    void gatoDenunciadoVoltaParaAMaoESuspendeNaRodadaSeguinte() {
+    void gatoDenunciadoVoltaParaAMaoEAutorParticipaDaRodadaSeguinte() {
         Sala sala = iniciar(Modo.TRIO);
         Jogador autor = sala.porAssento(0);
         Jogador denunciante = sala.porAssento(1);
@@ -72,7 +72,7 @@ class ResenhaTest {
         assertEquals(0, sala.indiceAbertura);
         assertEquals(1, sala.esquerda);
         assertTrue(autor.mao.contains(new Peca(4, 5)));
-        assertFalse(sala.suspenso(autor));
+        assertEquals(1, sala.gatosRestantes(autor));
 
         Jogador terceiro = sala.porAssento(2);
         terceiro.mao = new ArrayList<>(List.of(new Peca(1, 4)));
@@ -80,9 +80,14 @@ class ResenhaTest {
         agora = sala.prazoTurno;
         assertTrue(motor.processarTurnosAutomaticos());
         assertEquals(2, sala.rodada);
-        assertTrue(sala.suspenso(autor));
-        assertTrue(autor.mao.isEmpty());
-        assertFalse(motor.executar(new Comando.Passar(sala.id, autor.id, "suspenso")).ok());
+        assertEquals(9, autor.mao.size());
+        assertEquals(2, sala.gatosRestantes(autor));
+        Peca abertura = terceiro.mao.stream().filter(Peca::bucha)
+                .max(Comparator.comparingInt(Peca::a)).orElse(terceiro.mao.get(0));
+        assertTrue(motor.executar(new Comando.Jogar(sala.id, terceiro.id, "nova-abertura",
+                abertura, Lado.DIREITA)).ok());
+        assertEquals(autor.assento, sala.vez);
+        assertTrue(motor.executar(new Comando.Passar(sala.id, autor.id, "novo-passe")).ok());
     }
 
     @Test

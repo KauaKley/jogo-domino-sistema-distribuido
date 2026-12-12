@@ -129,7 +129,7 @@ function mostrarRegras(modo, cava, solo, resenha) {
     "Você pode passar até duas vezes por rodada, mesmo tendo uma peça que encaixa.",
     "Você pode fazer até dois gatos por rodada. Ao colar uma peça sem encaixe, escolha qual metade fica na ponta. Qualquer outro jogador pode denunciar antes da peça seguinte.",
     "Se não houver encaixe, gato disponível, passe voluntário nem compra na cava, a vez passa automaticamente.",
-    "Se a denúncia for confirmada, a peça volta para a mão e o jogador fica fora da próxima rodada.",
+    "Se a denúncia for confirmada, a peça volta para a mão.",
     "A mesa só fecha quando nenhum jogador ativo pode encaixar uma peça, fazer gato, comprar ou passar voluntariamente. No fim da rodada, a denúncia fica aberta por oito segundos.",
     "Se o tempo acabar sem encaixe, o jogo compra quando houver cava disponível ou passa a vez automaticamente."
   );
@@ -432,7 +432,7 @@ function desenhar() {
     const situacao = estado.fase === "AGUARDANDO"
       ? (jogador.pronto ? "Pronto" : "Aguardando")
       : (jogador.quantidade === 1 ? "1 peça" : jogador.quantidade + " peças");
-    detalhe.textContent = [...equipe, jogador.suspenso ? "Suspenso nesta rodada" : situacao,
+    detalhe.textContent = [...equipe, situacao,
       ...(!jogador.conectado ? ["Desconectado"] : [])].join(" · ");
     elemento.append(nome, detalhe);
     return elemento;
@@ -507,8 +507,6 @@ function desenhar() {
           : jogadores.length + " de " + estado.lugares + " jogadores na sala"
         : estado.aguardandoDenuncia
           ? "Encerrando a rodada. Última chance de denunciar."
-          : jogadorLocal?.suspenso
-            ? "Você está fora desta rodada."
             : estado.podeComprar && !estado.resenha
               ? "Sua vez. Compre uma peça da cava."
               : estado.vez === estado.meuAssento
@@ -531,7 +529,7 @@ function desenhar() {
   passar.textContent = "Passar (" + estado.passesRestantes + " restantes)";
   buscarElementoPorId("denunciar").hidden = !estado.jogadaDenunciavel;
   const gatos = buscarElementoPorId("gatos-restantes");
-  gatos.hidden = !estado.resenha || estado.fase !== "JOGANDO" || jogadorLocal?.suspenso;
+  gatos.hidden = !estado.resenha || estado.fase !== "JOGANDO";
   gatos.textContent = "Gatos nesta rodada: " + estado.gatosRestantes + " disponíveis";
   const jogada = possibilidades.find((opcao) => selecionada && opcao.a === selecionada.a && opcao.b === selecionada.b);
   for (const lado of ["esquerda", "direita"]) {
